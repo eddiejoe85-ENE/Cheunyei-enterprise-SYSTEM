@@ -3316,6 +3316,7 @@ try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {m
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {qtyHistForTest:{beats:(a, hp) => qtyRuleBeatsHist(a, hp), openQuote:ex => openQuoteForm(ex)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {stopVolForTest:{stopVolInfo:o => stopVolInfo(o), stopVolTxt:o => stopVolTxt(o), orderVolume:o => orderVolume(o), volOfTrip:t => volOfTrip(t)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {scanFixForTest:SCANFIX, noTruckForTest:m => noTruckMethod(m)}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {labelFitForTest:{labelNameFit:(...x) => labelNameFit(...x), labelWrapLines:(...x) => labelWrapLines(...x), labelFitOn:c => labelFitOn(c), labelHTML:(...x) => labelHTML(...x), loadLabelPrefs:() => loadLabelPrefs(), openLabelPrint:x => openLabelPrint(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {freqForTest:{freqSkuList:() => freqSkuList(), freqOnly:p => freqOnly(p), freqParse:x => freqParse(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {rtWhForTest:{rtWhOf:r => rtWhOf(r), rtStockWh:r => rtStockWh(r), rtWhFromSale:o => rtWhFromSale(o)}}); } catch (_) {}
 const NOTE_BASIS = {due:['到期日', n => n.dueDate], issue:['收（開）票日', n => n.issueDate], deposit:['託收日', n => n.depositDate || ''], cash:['兌現日', n => n.cashDate || '']};
@@ -6859,6 +6860,23 @@ function labelQrSize(w, h, left, lv, need){
 /* 產品標籤的字體大小（pt）：名稱 nfs、其他行 cfs。標籤高度超過 7 公分時，字體上限放寬到 34 pt */
 const labelFonts = (hh, cfg) => { const mult = [0.85, 1, 1.2][Math.min(Math.max(Number(cfg.fs), 0), 2)], nfs = Math.round(Math.min(Math.max(hh * 0.24 * mult, 6), hh > 70 ? 34 : 22) * 10) / 10; return {nfs, cfs:Math.round(Math.max(nfs - 1, 5.5) * 10) / 10}; };
 const labelSmallFs = hh => Math.round(Math.min(Math.max(hh * 0.15, 5.5), 10) * 10) / 10;   // 架位標籤：倉庫、備註的字體（pt）
+/* -ff：名稱字體自動放大。估計名稱在指定字體下換成幾行（中文一個字＝1 em；英數字、符號比較窄；估得比較寬鬆，寧可少放大也不要被截掉），
+   找出「名稱最多 2 行（QR 在左最多 3 行）、整個文字區放得下」的最大字體（不小於原本的字體，最大放大 1.6 倍）。放不下就維持原本的字體。 */
+const labelCharEm = c => { const n = c.charCodeAt(0); if (n >= 0x2E80 || (n >= 0xFF00 && n <= 0xFFEF)) return 1.02; if (c === ' ') return 0.32; if ('-.,:;·\'/|!()[]'.includes(c)) return 0.45; if (n >= 48 && n <= 57) return 0.64; if (n >= 65 && n <= 90) return 0.72; if (n >= 97 && n <= 122) return 0.62; return 0.72; };
+const labelWrapLines = (t, emMm, boxMm) => { let lines = 1, cur = 0; for (const c of String(t)) { const w = labelCharEm(c) * emMm; if (cur + w > boxMm && cur > 0){ lines++; cur = w; } else cur += w; } return lines; };
+const labelFitOn = cfg => cfg.nf === undefined || cfg.nf === null || cfg.nf === '' ? labelSpec(cfg).h <= 35 : !!Number(cfg.nf);   // 沒選過：標籤高度 35 mm 以下預設開啟
+function labelNameFit(p, cfg, o){
+  const {hh, textW, textH, left, nfs, cfs} = o, lm = f => f * 0.3528 * 1.15, em = f => f * 0.3528;
+  const sku = String(p.sku || ''), spec = cfg.showSpec !== false ? String(p.labelSpec || '').trim() : '', name = String(p.name || ''), maxL = left ? 3 : 2;
+  const top = Math.round(Math.min(nfs * 1.6, hh > 70 ? 34 : 22) * 5) / 5, usable = textW * 0.93;
+  for (let f = top; f >= nfs - 1e-9; f = Math.round((f - 0.2) * 10) / 10){
+    const cf = Math.max(cfs, Math.round(Math.min(f - 1.5, 12) * 10) / 10);   // 其他行也放大一點，但不超過 12pt
+    const cpl = Math.max(Math.floor(textW / (cf * 0.3528 * 0.62)), 4), cl = cfg.showCode ? Math.min(Math.ceil(sku.length / cpl), 2) : 0, sl = spec ? Math.min(Math.max(Math.ceil(spec.length * cf * 0.3528 * 1.02 / textW), 1), 2) : 0;
+    const gaps = ((cfg.showCode ? 1 : 0) + (cfg.showPrice ? 1 : 0) + (spec ? 1 : 0)) * 0.5, nl = labelWrapLines(name, em(f), usable);
+    if (nl <= maxL && nl * lm(f) + (cl + sl + (cfg.showPrice ? 1 : 0)) * lm(cf) + gaps <= textH * 0.98) return {nfs:f, cfs:cf, nl};
+  }
+  return null;
+}
 /* 「QR 在上」時，文字區至少要留多高（mm），QR 放大時不能把文字擠到印不下（只看設定，不看商品資料，預覽和列印才會一致） */
 const labelNeedProd = (cfg, hh) => { const {nfs, cfs} = labelFonts(hh, cfg), lm = f => f * 0.3528 * 1.15, n = (cfg.showSpec !== false ? 1 : 0) + (cfg.showCode ? 1 : 0) + (cfg.showPrice ? 1 : 0); return lm(nfs) + n * (lm(cfs) + 0.5); };
 const labelNeedShelf = (cfg, hh) => { const small = (cfg.showWh !== false && multiWh() ? 1 : 0) + (cfg.showNote !== false ? 1 : 0); return 12 * 0.3528 * 1.1 + (small ? small * labelSmallFs(hh) * 0.3528 * 1.25 + 1 : 0); };
@@ -6883,9 +6901,11 @@ function labelHTML(items, cfg, opt){
   const {nfs, cfs} = labelFonts(h, cfg);   // 標籤高度超過 7 公分時，字體上限放寬到 34 pt
   const q = labelQrSize(w, h, left, cfg.qs, labelNeedProd(cfg, h));
   const textH = left ? h - 2 * pad : h - 2 * pad - q - pad, textW = Math.max(left ? w - q - 3 * pad : w - 2 * pad, 8), lm = f => f * 0.3528 * 1.15;
+  const fitOn = labelFitOn(cfg);
   const one = p => { const sku = String(p.sku || ''), spec = cfg.showSpec !== false ? String(p.labelSpec || '').trim() : '', cpl = Math.max(Math.floor(textW / (cfs * 0.3528 * 0.62)), 4), cl = cfg.showCode ? Math.min(Math.ceil(sku.length / cpl), 2) : 0, sl = spec ? Math.min(Math.max(Math.ceil(spec.length * cfs * 0.3528 * 1.02 / textW), 1), 2) : 0, gaps = ((cfg.showCode ? 1 : 0) + (cfg.showPrice ? 1 : 0) + (spec ? 1 : 0)) * 0.5;
-    const nl = Math.max(1, Math.floor((textH - gaps - cl * lm(cfs) - sl * lm(cfs) - (cfg.showPrice ? lm(cfs) : 0)) / lm(nfs)));
-    return '<div class="lb' + (left ? '' : ' top') + '"><div class="q">' + qrSvg(labelQrText(p, cfg), Math.round(q * 100) / 100, 'M') + '</div><div class="t"><div class="tc"><div class="n" style="max-height:' + Math.round(nl * 1.15 * 100) / 100 + 'em">' + e(p.name) + '</div>' + (spec ? '<div class="s">' + e(spec) + '</div>' : '') + (cfg.showCode ? '<div class="c">' + e(p.sku) + '</div>' : '') + (cfg.showPrice ? '<div class="pr">' + e(S.set.cur || 'NT$') + num(p.price || 0) + '</div>' : '') + '</div></div></div>'; };
+    const fit = fitOn ? labelNameFit(p, cfg, {hh:h, textW, textH, left, nfs, cfs}) : null, fs2 = fit ? 'font-size:' + fit.cfs + 'pt' : '';   // -ff：名稱自動放大（放不下就維持原本字體）
+    const nl = fit ? fit.nl : Math.max(1, Math.floor((textH - gaps - cl * lm(cfs) - sl * lm(cfs) - (cfg.showPrice ? lm(cfs) : 0)) / lm(nfs)));
+    return '<div class="lb' + (left ? '' : ' top') + '"><div class="q">' + qrSvg(labelQrText(p, cfg), Math.round(q * 100) / 100, 'M') + '</div><div class="t"><div class="tc"><div class="n" style="' + (fit ? 'font-size:' + fit.nfs + 'pt;' : '') + 'max-height:' + Math.round(nl * 1.15 * 100) / 100 + 'em">' + e(p.name) + '</div>' + (spec ? '<div class="s"' + (fs2 ? ' style="' + fs2 + '"' : '') + '>' + e(spec) + '</div>' : '') + (cfg.showCode ? '<div class="c"' + (fs2 ? ' style="' + fs2 + '"' : '') + '>' + e(p.sku) + '</div>' : '') + (cfg.showPrice ? '<div class="pr"' + (fs2 ? ' style="' + fs2 + '"' : '') + '>' + e(S.set.cur || 'NT$') + num(p.price || 0) + '</div>' : '') + '</div></div></div>'; };
   const list = []; items.forEach(x => { for (let i = 0; i < x.qty; i++) list.push(x.p); });
   const css = '*{box-sizing:border-box}html,body{margin:0;padding:0}body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#000;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
     '.lb{position:relative;width:' + w + 'mm;height:' + h + 'mm;overflow:hidden;background:#fff;page-break-inside:avoid;break-inside:avoid}' +
@@ -6945,6 +6965,8 @@ function openLabelPrint(pre){
       h('div', {class:'f'}, h('label', {text:'版面'}), h('div', {class:'chips', style:'padding:6px 0 0'}, [['left', 'QR 在左、文字在右'], ['top', 'QR 在上、文字在下']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':cfg.layout === k, 'aria-label':'版面 ' + k, onclick:() => { cfg.layout = k; paintSet(); upd(); }}, t)))),
       (qrF = labelQrField(cfg, upd, labelNeedProd)).el,
       h('div', {class:'f'}, h('label', {text:'字體大小'}), h('div', {class:'chips', style:'padding:6px 0 0'}, [[0, '小'], [1, '中'], [2, '大']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':Number(cfg.fs) === k, 'aria-label':'字體 ' + t, onclick:() => { cfg.fs = k; paintSet(); upd(); }}, t)))),
+      h('div', {class:'f'}, h('label', {text:'名稱字體'}), h('div', {class:'chips', style:'padding:6px 0 0'}, [[0, '標準'], [1, '自動放大（名稱換行）']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':labelFitOn(cfg) === !!k, 'aria-label':'名稱字體 ' + (k ? '自動放大' : '標準'), onclick:() => { cfg.nf = k; paintSet(); upd(); }}, t))),
+        h('small', {class:'hint', style:'display:block;margin-top:4px', 'aria-label':'名稱字體說明', text:'自動放大：名稱換成兩行（QR 在左時最多三行），在放得下的前提下字體盡量大，其他行也跟著大一點。標籤很小時（高度 3.5 公分以下）預設開啟。想要更大的字，可以把 QR Code 改成「小」，或「字體大小」選大。'})),
       h('label', {class:'check'}, h('input', {type:'checkbox', checked:cfg.showSpec !== false, 'aria-label':'顯示標籤規格文字', onchange:e => { cfg.showSpec = e.target.checked; upd(); }}), '印出商品資料裡的「標籤規格」（沒填的商品就不印這一行）'),
       mdateBox,
       h('label', {class:'check'}, h('input', {type:'checkbox', checked:cfg.showCode, 'aria-label':'顯示產品編號文字', onchange:e => { cfg.showCode = e.target.checked; upd(); }}), '同時印出產品編號文字（只印編號，不會印出製造日期）'),
@@ -15810,7 +15832,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fe';
+const APP_VERSION = '2026.10.11-ff';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
