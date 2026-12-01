@@ -836,6 +836,86 @@ function receivable(type){ let s = 0; for (const [id, b] of Object.entries(S.d.b
 
 /* ================= 主畫面 ================= */
 let pending = false; const dirty = new Set();
+/* ================= 掃碼槍輸入校正（-fb） =================
+   掃碼槍其實是「超快的鍵盤」。手機／電腦的鍵盤若停在注音（或其他中文輸入法），掃到的數字會被當成注音符號、再變成中文：
+   S318AD8121 → 「S把AD阿布達比」。輸入法怎麼轉，實際按下去的「鍵位」（event.code）不會變，所以這裡用鍵位把掃到的字重組成英數字：
+   - 只處理「掃碼槍那種速度」的輸入：連續 5 個以上按鍵、每一鍵相隔 60 毫秒內；一般打字（包括用注音打中文）完全不動。
+   - 掃完（按 Enter／Tab，或停下來 0.1 秒）時，如果輸入格裡的字被轉成中文（有英數字以外的字），就換回正確的英數字；英數字本來就對的，不碰。
+   - 輸入法把 Enter 吃掉（拿去選字）時，補送一個 Enter，讓原本「掃描後按 Enter」的功能照常動作。 */
+const SCANFIX = (() => {
+  const GAP = 60, MIN = 5, IDLE = 100;
+  let clock = null;
+  const now = () => clock ? clock() : (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+  const SH = ')!@#$%^&*(';
+  const SYM = {Minus:['-', '_'], Equal:['=', '+'], BracketLeft:['[', '{'], BracketRight:[']', '}'], Backslash:['\\', '|'], IntlBackslash:['\\', '|'], Semicolon:[';', ':'], Quote:["'", '"'], Backquote:['`', '~'], Comma:[',', '<'], Period:['.', '>'], Slash:['/', '?'], Space:[' ', ' '], NumpadDecimal:['.', '.'], NumpadAdd:['+', '+'], NumpadSubtract:['-', '-'], NumpadMultiply:['*', '*'], NumpadDivide:['/', '/']};
+  const MOD = /^(Shift|Control|Alt|Meta|CapsLock|NumLock|ScrollLock|AltGraph|OS|Fn|Dead)/;
+  const isIme = e => !!e.isComposing || e.keyCode === 229 || e.key === 'Process';
+  /* 這一鍵打出來的字：輸入法沒介入就用 e.key；被輸入法吃掉（key 是 Process／注音符號…）就用鍵位換算（美式鍵盤，掃碼槍都是這樣送的） */
+  function charOf(e){
+    const k = e.key;
+    if (typeof k === 'string' && k.length === 1 && k >= ' ' && k <= '~') return k;
+    const c = e.code || '', m = /^Key([A-Z])$/.exec(c);
+    let caps = false; try { caps = !!(e.getModifierState && e.getModifierState('CapsLock')); } catch (_) {}
+    if (m) return (!!e.shiftKey !== caps) ? m[1] : m[1].toLowerCase();
+    const d = /^(?:Digit|Numpad)([0-9])$/.exec(c);
+    if (d) return e.shiftKey && c.startsWith('Digit') ? SH[+d[1]] : d[1];
+    const y = SYM[c]; return y ? (e.shiftKey && !c.startsWith('Numpad') ? y[1] : y[0]) : '';
+  }
+  const okEl = el => !!el && ((el.tagName === 'INPUT' && /^(text|search|tel|url|email)?$/i.test(el.getAttribute('type') || '')) || el.tagName === 'TEXTAREA') && !el.readOnly && !el.disabled && !el.hasAttribute('data-noscanfix');
+  let B = null, timer = 0, noted = false, last = null;
+  const reset = () => { B = null; clearTimeout(timer); timer = 0; };
+  const note = msg => { if (noted) return; noted = true; try { toast(msg); } catch (_) {} };
+  const setVal = (el, v, pos) => {
+    el.value = v; try { el.setSelectionRange(pos, pos); } catch (_) {}
+    try { const im = window.__ime; if (im && im.on && im.el === el) el.dispatchEvent(new Event('compositionend', {bubbles:true})); } catch (_) {}   // 內容被換掉了，組字也結束：讓「輸入法保護」補畫被延後的畫面
+    el.dispatchEvent(new Event('input', {bubbles:true}));
+  };
+  /* 掃描結束：輸入格被轉成中文就換回來。回傳 true＝有換 */
+  function fix(el){
+    const b = B; if (!b || b.el !== el || b.n < MIN) return false;
+    const cur = el.value, before = b.v0.slice(0, b.s0), after = b.v0.slice(b.e0);
+    if (cur.length < before.length + after.length || !cur.startsWith(before) || !cur.endsWith(after)) return false;   // 內容已被別的程式改過（例如送出後清空）
+    const typed = cur.slice(before.length, cur.length - after.length), want = b.out.join('');
+    if (typed === want || !/[^\x20-\x7e]/.test(typed)) return false;           // 沒被轉成別的字（或只是少了幾個字）：不碰
+    if (b.bad){ note('掃碼槍輸入的字被輸入法轉成中文了，而且無法自動換回來。請把鍵盤切到英文（按地球鍵，或 Ctrl＋空白鍵）再掃。'); return false; }
+    setVal(el, before + want + after, before.length + want.length);
+    last = {el, before, after, want, until:now() + 300};
+    note('掃碼槍的字被輸入法轉成中文了，已自動換回正確的（' + want + '）。建議把鍵盤切到英文，掃起來比較穩。');
+    return true;
+  }
+  /* Enter 之後輸入法有可能才把選字結果補進來：再看一次 */
+  function settle(){
+    const L = last; last = null; if (!L || now() > L.until + 200) return;
+    const el = L.el, cur = el.value; if (!cur.startsWith(L.before) || !cur.endsWith(L.after)) return;
+    const typed = cur.slice(L.before.length, cur.length - L.after.length);
+    if (typed !== L.want && /[^\x20-\x7e]/.test(typed)) setVal(el, L.before + L.want + L.after, L.before.length + L.want.length);
+  }
+  function onKey(e){
+    if (e.__scanfix) return;
+    const el = e.target; if (!okEl(el)) return;
+    const code = e.code || '', enter = e.key === 'Enter' || code === 'Enter' || code === 'NumpadEnter', tab = e.key === 'Tab' || code === 'Tab';
+    if (enter || tab){
+      const did = fix(el), swallowed = enter && (isIme(e) || e.key !== 'Enter');
+      reset();
+      if (did){ setTimeout(settle, 80); }
+      /* 輸入法把 Enter 吃掉了：補送一個 Enter，原本「掃描後按 Enter」的功能才會動作 */
+      if (did && swallowed){ const ev = new KeyboardEvent('keydown', {key:'Enter', code:'Enter', keyCode:13, which:13, bubbles:true, cancelable:true}); ev.__scanfix = true; el.dispatchEvent(ev); }
+      return;
+    }
+    if (MOD.test(e.key || '') || /^(Shift|Control|Alt|Meta|CapsLock)/.test(code)) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(Backspace|Delete|Arrow|Home|End|Page|Escape|F\d)/.test(e.key || '')){ reset(); return; }
+    const t = now(), ch = charOf(e);
+    if (!B || B.el !== el || t - B.t > GAP){
+      let s0 = 0, e0 = 0; try { s0 = el.selectionStart == null ? el.value.length : el.selectionStart; e0 = el.selectionEnd == null ? s0 : el.selectionEnd; } catch (_) { s0 = e0 = el.value.length; }
+      B = {el, t, n:0, out:[], bad:false, v0:el.value, s0, e0};
+    }
+    B.t = t; B.n++; if (ch) B.out.push(ch); else B.bad = true;
+    clearTimeout(timer); timer = setTimeout(() => { const b = B; if (b && b.n >= MIN){ const el0 = b.el; fix(el0); } reset(); }, IDLE);
+  }
+  window.addEventListener('keydown', onKey, true);   // 掛在 window、而且程式位置在「輸入法保護」之前：組字中的按鍵（isComposing）才收得到，不會被它先擋掉
+  return {charOf, fix:() => { const el = B && B.el; const r = el ? fix(el) : false; reset(); return r; }, setClock:f => { clock = f; }, reset, noted:() => noted, resetNote:() => { noted = false; }, settle};
+})();
+
 /* ================= 輸入法（注音、倉頡…）組字中的保護 =================
    用注音、倉頡打字時，字是「組字中」（compositionstart → compositionend），要選字、按 Enter 才會定案。
    1. 組字中不重繪畫面：draw() 先記下來，組字結束再補畫。否則輸入框被換成新的，組字就被打斷，字打不出來。
@@ -1768,7 +1848,7 @@ function openOrder(type, pre){
   }
   function loadFromSale(){
     const o = S.orders[st.srcSale]; if (!o) return;
-    st.wh = o.wh || st.wh; st.taxType = o.taxType || 'exempt'; st.taxMode = o.taxMode === 'incl' ? 'incl' : (o.taxMode === 'month' ? 'month' : 'excl'); st.lines = [];
+    st.wh = (pre.rtn && pre.rtn.wh) || o.wh || st.wh; st.taxType = o.taxType || 'exempt'; st.taxMode = o.taxMode === 'incl' ? 'incl' : (o.taxMode === 'month' ? 'month' : 'excl'); st.lines = [];
     for (const l of o.lines || []){ if (!S.products[l.pid] || st.lines.some(x => x.pid === l.pid)) continue; if (pre.rtn && !pre.rtn.only[l.pid]) continue; const left = retLeft(o, l.pid); if (left > 0.0004) st.lines.push({pid:l.pid, qty:pre.rtn ? Math.min(left, pre.rtn.only[l.pid]) : left, counted:'', price:l.price, manual:true, orig:true, rule:null, retMax:left}); }
     if (whSel) whSel.value = st.wh; paintTax(); paintLines();
     if (!st.lines.length) toast('這張銷貨單已經全部退完了');
@@ -1945,7 +2025,9 @@ function openOrder(type, pre){
     h('div', {class:'f2'}, fld('回頭車日期', h('input', {class:'in', type:'date', value:st.truckDate, 'aria-label':'回頭車日期', onchange:e => { st.truckDate = e.target.value || today(); }})), fld('才數（材積）', volIn)),
     freightBox,
     see('cash') ? h('label', {class:'check'}, h('input', {type:'checkbox', checked:st.freightCash, 'aria-label':'運費由零用金支付', onchange:e => { st.freightCash = e.target.checked; }}), '運費由零用金支付（同步記入零用金帳簿的「運費」）') : null) : null;
-  const printChk = (!editO && (type === 'sale' || type === 'sale_return')) ? h('input', {type:'checkbox', checked:!!loadPrint().auto, onchange:e => { const pp = loadPrint(); pp.auto = e.target.checked; savePrint(pp); }}) : null;
+  const printChk = (!editO && (type === 'sale' || type === 'sale_return')) ? h('input', {type:'checkbox', checked:!!loadPrint().auto, onchange:e => { const pp = loadPrint(); pp.auto = e.target.checked; savePrint(pp); if (priceRow) priceRow.style.display = e.target.checked ? '' : 'none'; }}) : null;
+  const priceChk = printChk && type === 'sale' ? h('input', {type:'checkbox', checked:true, 'aria-label':'儲存後列印單價、金額與合計'}) : null;   /* -fe：不存起來，每次開單都預設印價格 */
+  const priceRow = priceChk ? h('label', {class:'check', 'aria-label':'列印價格選項', style:'margin-left:26px;display:' + (printChk.checked ? '' : 'none')}, priceChk, '列印單價、金額與合計（取消＝出貨單，不含價格；只影響這一次）') : null;
   const liveS = type === 'sale' ? {deps:['orders', 'porders', 'corders', 'products', 'returns'], run:() => { calc(); if (coBox) paintCo(); paintRt(false); }} : null;
   const sh = sheet({title:editO ? '修改' + T.label + ' ' + editO.no : T.label, guard:() => st.lines.length ? dialog({title:editO ? '放棄修改？' : '放棄這張單據？', msg:editO ? '這次的修改不會保存。' : '已輸入的內容不會保存。', ok:'放棄', danger:true}) : true, onclose:() => { if (liveS) live.delete(liveS); }});
   if (liveS) live.add(liveS);
@@ -1987,7 +2069,8 @@ function openOrder(type, pre){
       T.money && S.set.taxMode !== 'none' ? h('div', {class:'f'}, h('label', {text:'稅別（預設依客戶設定）'}), taxChips) : null,
       fld('備註', noteIn = h('input', {class:'in', placeholder:'選填', value:st.note, 'aria-label':'備註', oninput:e => { st.note = e.target.value; }})))),
     photoPk && !editO ? h('div', {class:'f'}, h('label', {text:'退貨照片（拍下退回的商品狀況，最多 ' + PH_MAX + ' 張）'}), photoPk.el) : null,
-    printChk ? h('label', {class:'check'}, printChk, '儲存後列印' + T.label) : null);
+    printChk ? h('label', {class:'check'}, printChk, '儲存後列印' + T.label) : null,
+    priceRow);
   if (editO && st.pay === 'part'){ paidIn.value = st.paid; paidIn.style.display = ''; }
   sh.footEl.append(totEl, saveBtn);
   paintPay(); paintTax(); paintBill(); paintLines(); paintFreight(); applyBuyVis(); paintShip(); paintDriver(); paintStamp(); paintRet(); paintPO(); payHint.textContent = payHintTxt(); if (pre.srcSale) loadFromSale(); if (coBox) paintCo(); paintRt(true);
@@ -2088,7 +2171,7 @@ function openOrder(type, pre){
       extra:{...(phList.length ? {photos:phList.map(photoMeta)} : {}), ...(bmOn && st.bm && st.bm !== bmAuto() ? {bm:st.bm} : {}), ...(type === 'sale' ? (coSrcOf(lines) || {}) : (pre.src ? {srcId:pre.src.id, srcNo:pre.src.no, srcKind:pre.src.kind} : {})), ...(type === 'sale_return' && st.srcSale && S.orders[st.srcSale] ? {srcId:st.srcSale, srcNo:S.orders[st.srcSale].no, srcKind:'sale'} : {}), ...(type === 'purchase' && st.srcPO && S.porders[st.srcPO] ? {srcId:st.srcPO, srcNo:S.porders[st.srcPO].no, srcKind:'po'} : {}), ...(type === 'sale' ? {shipAddress:st.ship.addr.trim(), shipSpot:(st.ship.spot || '').trim(), shipSpecial:(st.ship.special || '').trim(), shipOnly:!!(st.ship.only && (st.ship.special || '').trim()), shipContact:st.ship.contact.trim(), shipPhone:st.ship.phone.trim(), shipMethod:st.ship.method || '', paidMethod:cashHoldNow ? '' : ((st.pay === 'cash' || st.pay === 'part') ? 'cash' : (st.pay === 'full' ? 'other' : '')), cashSale:cashHoldNow, codWait:hold, codAmt:cashHoldNow ? total : 0, urgent:!!st.urgent, collect:hold || !!st.collect, store:st.store || '', driver:st.driver.trim(), deliveryDate:st.deliv || st.date} : {}), wh:st.wh, ...(type === 'purchase' && toNum(st.volume) > 0 ? {truckDate:st.truckDate, volume:toNum(st.volume), freight:mInt(toNum(st.volume) * (S.set.freightRate || 0)), freightCash:st.freightCash} : {})}}));
     saving = false; saveBtn.disabled = false;
     if (!doc && phList.length) deletePhotoDocs(phList.map(x => x.id));
-    if (doc && pre.rtn) { const bmU = bmOn && st.bm && st.bm !== bmAuto() ? st.bm : ''; S.db.doc('returns/' + pre.rtn.id).update({returnOrderId:doc.id, returnOrderNo:doc.no, bm:bmU, log:rtLog(S.returns[pre.rtn.id] || {log:[]}, 'refund', '已建立銷貨退回單 ' + doc.no + (bmU ? '　帳款 ' + bmU : ''))}).catch(() => null); }
+    if (doc && pre.rtn) { const bmU = bmOn && st.bm && st.bm !== bmAuto() ? st.bm : ''; S.db.doc('returns/' + pre.rtn.id).update({returnOrderId:doc.id, returnOrderNo:doc.no, bm:bmU, ...(multiWh() && st.wh ? {wh:st.wh} : {}), log:rtLog(S.returns[pre.rtn.id] || {log:[]}, 'refund', '已建立銷貨退回單 ' + doc.no + (bmU ? '　帳款 ' + bmU : ''))}).catch(() => null); }
     if (doc && closePO){
       const {po, pr, got} = closePO, nl = [];
       for (const l of pr.lines){ const q = r3((l.got || 0) + (got[l.pid] || 0)); if (q > 0.0004){ const {got:_g, rem:_r, ...rest} = l; nl.push({...rest, qty:q}); } }
@@ -2098,7 +2181,7 @@ function openOrder(type, pre){
     }
     else if (doc){
       const lp = type === 'sale' ? lineSlipPlan(doc) : null;
-      toast('已建立 ' + doc.no + (lp && lp.ok ? '，已排入 LINE 通知客戶出貨商品' : '')); sh.forceClose(); if (printChk && printChk.checked) printDirect(doc);
+      toast('已建立 ' + doc.no + (lp && lp.ok ? '，已排入 LINE 通知客戶出貨商品' : '')); sh.forceClose(); if (printChk && printChk.checked) printDirect(doc, priceChk && !priceChk.checked ? {noPrice:true} : undefined);
       if (lp && lp.ok) lineNotifySlip(doc).then(r => { if (r.why === 'error') toast(doc.no + ' 已建立，但 LINE 通知沒有排入，可到單據詳情按「通知商品數量」重寄'); });
     }
   }
@@ -2161,7 +2244,7 @@ function openOrderDetail(id){
     if (canVoid) foot.push(h('button', {class:'btn plain', onclick:() => voidOrder(o, sh)}, '作廢'));
     if (o.type === 'tax' && (can('pay') || S.isAdmin) && fxOn('monthTax')) foot.push(h('button', {class:'btn ghost', 'aria-label':'打開月結稅金', onclick:() => openMonthTax(o.month)}, '月結稅金'));
     if (canDel) foot.push(h('button', {class:'btn plain', 'aria-label':'刪除單據', style:'color:var(--bad, #c0392b)', onclick:() => deleteOrder(o, sh)}, '刪除'));
-    if ((o.type === 'sale' || o.type === 'sale_return') && !isVoid && see('print')) { foot.push(h('button', {class:'btn ghost', onclick:() => openPrint(id)}, '列印')); foot.push(h('button', {class:'btn ghost', 'aria-label':'直接列印', onclick:() => printDirect(o)}, '直接列印')); }
+    if ((o.type === 'sale' || o.type === 'sale_return') && !isVoid && see('print')) { foot.push(h('button', {class:'btn ghost', onclick:() => openPrint(id)}, '列印')); foot.push(h('button', {class:'btn ghost', 'aria-label':'直接列印', onclick:() => printDirect(o)}, '直接列印')); if (o.type === 'sale') foot.push(h('button', {class:'btn ghost', 'aria-label':'直接列印出貨單（不含價格）', onclick:() => printDirect(o, {noPrice:true})}, '列印出貨單（不含價格）')); }
     if (o.type === 'sale' && !isVoid && canDErr() && fxOn('perf')) foot.push(h('button', {class:'btn ghost', 'aria-label':'登記配送錯誤', onclick:() => openDErrForm({orderId:id})}, '登記配送錯誤'));
     if (o.type === 'sale' && !isVoid && (can('sale') || can('stock')) && fxOn('picking')) foot.push(h('button', {class:'btn ghost', 'aria-label':'揀貨', onclick:() => openPickOrder(id)}, '揀貨'));
     if (o.type === 'sale' && !isVoid && (can('sale') || can('stock')) && fxOn('returns')) foot.push(h('button', {class:'btn ghost', 'aria-label':'登記退貨處理', onclick:() => openReturnForm({srcOrder:id})}, '登記退貨處理'));
@@ -3231,6 +3314,10 @@ function ledgerView(type){
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {ageForTest:{ageHolders, aging, dsLedger:(t, i) => dsLedger(t, i), ledgerView:t => ledgerView(t)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {maintForTest:{openMaintForm:(v, e) => openMaintForm(v, e), maintCatOfLog:m => maintCatOfLog(m), maintCatDefault:() => maintCatDefault(), cashEntries:() => cashEntries(), dsVehicles:() => dsVehicles(), openVehicle:id => openVehicle(id)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {qtyHistForTest:{beats:(a, hp) => qtyRuleBeatsHist(a, hp), openQuote:ex => openQuoteForm(ex)}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {stopVolForTest:{stopVolInfo:o => stopVolInfo(o), stopVolTxt:o => stopVolTxt(o), orderVolume:o => orderVolume(o), volOfTrip:t => volOfTrip(t)}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {scanFixForTest:SCANFIX, noTruckForTest:m => noTruckMethod(m)}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {freqForTest:{freqSkuList:() => freqSkuList(), freqOnly:p => freqOnly(p), freqParse:x => freqParse(x)}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {rtWhForTest:{rtWhOf:r => rtWhOf(r), rtStockWh:r => rtStockWh(r), rtWhFromSale:o => rtWhFromSale(o)}}); } catch (_) {}
 const NOTE_BASIS = {due:['到期日', n => n.dueDate], issue:['收（開）票日', n => n.issueDate], deposit:['託收日', n => n.depositDate || ''], cash:['兌現日', n => n.cashDate || '']};
 const noteInRange = n => { const f = S.ui.noteFrom, t = S.ui.noteTo; if (!f && !t) return true; const d = NOTE_BASIS[S.ui.noteBasis][1](n); return !!d && (!f || d >= f) && (!t || d <= t); };
 function notesView(){
@@ -5567,14 +5654,19 @@ function printLocal(html, fname, standaloneFn){
   fr.setAttribute('srcdoc', html);
   document.body.append(fr);
 }
-function printDirect(ref){
-  const o = typeof ref === 'string' ? S.orders[ref] : ref;
-  if (!o) return toast('找不到這張單據');
-  const P = loadPrint(), isSale = o.type === 'sale';
+/* -fe：opt.noPrice＝出貨單（不印單價、金額、小計、稅額與合計）。只有銷貨單；套印（北區／中南區）、完整列印都適用；不存起來，只影響這一次 */
+function printDirectBuild(o, opt){
+  const P = loadPrint(), isSale = o.type === 'sale', np = isSale && !!(opt && opt.noPrice);
   if (!SLIPFORMS[P.form]) P.form = 'north';
   const tp = SLIPFORMS[P.form], F = tp.fromOrder(o), local = slipFormLocal(tp.id), on = isSale && P.mode !== 'full';
-  const mk = standalone => on ? tp.html(o, F, slipFormLayout(tp.id), local, {standalone}) : slipHTML(o, P, standalone);
-  printNow(mk(false), (on ? '銷貨單套印' : (TYPES[o.type] || TYPES.sale).label) + '_' + o.no + '.html', () => mk(true), on ? {form:tp.id} : null);
+  const mk = standalone => on ? tp.html(o, F, slipFormLayout(tp.id), local, np ? {standalone, noPrice:true} : {standalone}) : slipHTML(o, np ? {...P, price:false} : P, standalone);
+  return {html:mk(false), standalone:() => mk(true), fname:(on ? '銷貨單套印' : (TYPES[o.type] || TYPES.sale).label) + (np ? '（出貨單）' : '') + '_' + o.no + '.html', meta:on ? {form:tp.id} : null};
+}
+function printDirect(ref, opt){
+  const o = typeof ref === 'string' ? S.orders[ref] : ref;
+  if (!o) return toast('找不到這張單據');
+  const b = printDirectBuild(o, opt);
+  printNow(b.html, b.fname, b.standalone, b.meta);
 }
 function firePrint(fr){
   const cw = fr && fr.contentWindow;
@@ -7077,8 +7169,9 @@ async function assignOrders(date, vid, slot, ids, opts){
   if (ok){ const v = S.vehicles[vid], cap = bedCap(v); if (cap){ const other = getTrip(date, vid, slot === 'am' ? 'pm' : 'am'), vol = r2(volOfTrip(target) + (isMerged(target) ? volOfTrip(other) : 0)), pct = loadPct(vol, cap); if (pct > 100) toast('⚠ ' + vehLabel(v) + ' 載貨量 ' + pctTxt(pct) + '，超過車斗容量 ' + num(cap) + ' 才，建議分到別趟或別台車'); } }
   return ok;
 }
-const orderVolume = o => r3((o.lines || []).reduce((a, l) => a + (Number(l.qty) || 0) * (Number((S.products[l.pid] || {}).volume) || 0), 0));
-const orderNoVol = o => (o.lines || []).some(l => !(Number((S.products[l.pid] || {}).volume) > 0));
+/* -fa：一張單據這一趟要裝的材積（才）和有幾項沒設材積：用「這一站要出的商品」算（stopLines：銷貨單＝單上商品；客戶訂單＝還沒出的數量），每一站、車趟合計、載貨量用同一個數字 */
+const orderVolume = o => stopVolInfo(o).vol;
+const orderNoVol = o => stopVolInfo(o).miss > 0;
 const orderRegion = o => ((S.partners[o.partnerId] || {}).region || '').trim();
 function tripFacts(orders){ const custs = new Set(orders.map(o => o.partnerId || o.id)), regs = new Set(orders.map(orderRegion).filter(Boolean)); return {n:orders.length, stores:custs.size, regions:[...regs], noRegion:orders.some(o => !orderRegion(o)), vol:r2(orders.reduce((a, o) => a + orderVolume(o), 0)), noVol:orders.filter(orderNoVol).length, amt:r2(orders.reduce((a, o) => a + (o.total || 0), 0))}; }
 const factsTxt = f => f.stores + ' 家店・' + (f.regions.length ? f.regions.join('、') : '未填地區') + (f.noRegion && f.regions.length ? '＋未填地區' : '') + '・' + num(f.vol) + ' 才' + (f.noVol ? '（' + f.noVol + ' 張有商品沒填材積）' : '');
@@ -7159,7 +7252,7 @@ function openDriverRun(){
     body.append(h('div', {class:'panel pad', 'aria-label':'今天的配送', style:'margin-top:10px'}, h('b', {class:'big', text:name + ' 今天共 ' + countTxt(tot) + '配送單'}), h('div', {style:'margin-top:4px', text:'區域：' + tot.areaTxt}), h('small', {class:'hint', text:tot.items + ' 件貨，' + runs.length + ' 趟'})));
     for (const run of runs){ const info = runInfo([run]), started = !!run.out, finished = !!(run.out && run.back), v = S.vehicles[run.vid];
       const durMin = finished ? (run.outAt && run.backAt ? minsBetween(run.outAt, run.backAt) : (hmMin(run.back) - hmMin(run.out))) : null;
-      const stopsEl = h('div', {class:'panel', style:'margin:8px 0'}, run.stops.map((st, i) => { const o = ordOf(st.orderId); return h('div', {class:'row', style:'padding:8px 12px'}, h('span', {style:'min-width:0'}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o ? stopCust(o) : '（單據已刪除）'), h('br'), h('small', {text:(o ? (areaOf(o) || '未填區域') + '　' + shipLine(o) : '')})), stopItemsEl(o)); }));
+      const stopsEl = h('div', {class:'panel', style:'margin:8px 0'}, run.stops.map((st, i) => { const o = ordOf(st.orderId); return h('div', {class:'row', style:'padding:8px 12px'}, h('span', {style:'min-width:0'}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o ? stopCust(o) : '（單據已刪除）'), h('br'), h('small', {text:(o ? (areaOf(o) || '未填區域') + '　' + shipLine(o) + stopVolSfx(o) : '')})), stopItemsEl(o)); }));
       const state = finished ? h('div', {class:'note', 'aria-label':'已完成', style:'background:var(--oks);color:var(--ok)', text:'已完成　出車 ' + run.out + '　回到公司 ' + run.back + '　共花 ' + hmTxt(durMin)}) : started ? h('div', {class:'note', 'aria-label':'配送中', style:'background:var(--lows);color:var(--low)', text:'配送中　' + run.out + ' 出車' + (run.outAt ? '，已經 ' + hmTxt(minsBetween(run.outAt, Date.now())) : '')}) : null;
       body.append(h('div', {class:'panel pad', style:'margin-top:12px', 'aria-label':'行程 ' + run.label}, h('b', {text:run.label + '行程　' + vehLabel(v)}), h('div', {style:'margin:4px 0', text:countTxt(info) + '　' + info.items + ' 件'}), h('small', {class:'hint', style:'display:block', text:'區域：' + info.areaTxt}), stopsEl, state,
         !started ? h('button', {class:'btn', style:'width:100%;min-height:58px;font-size:19px', 'aria-label':'出車 ' + run.label, onclick:() => confirmDepart(name, run, info)}, '出車') : null,
@@ -9554,10 +9647,13 @@ async function fixDupStops(){
     for (const t of Object.values(fix)){ await writeTrip(t); await syncTripOrders(t); } return true; });
 }
 function setMerge(day, vid, state){ return run(async () => { for (const slot of ['am', 'pm']){ const nt = {...getTrip(day, vid, slot), merge:state, mergeBy:S.meId || null, mergeByName:myName(), mergeAt:Date.now()}; await writeTrip(nt); await syncTripOrders(nt); } return true; }); }
+/* -fb：這幾種送貨方式不用我們的車送，不列在「還沒排車」：自取（客人自己來拿）、郵寄、貨運（交給貨運公司）。
+   -dr 起只排除自取；郵寄、貨運在 -fb 一併排除。單據沒記送貨方式時，看客戶預設（shipMethodOf）。 */
+const noTruckMethod = m => m === '自取' || m === '郵寄' || m === '貨運';
 function unassignedOrders(day, back){
   const map = assignedMap(), from = back ? addDays(day, -7) : day;
-  const sales = Object.values(S.orders).filter(o => o.type === 'sale' && o.status !== 'void' && !map[o.id] && shipMethodOf(o) !== '自取' && deliveryOf(o) >= from && deliveryOf(o) <= day);   /* -dr：自取的單據不需要派車，不列在「還沒排車」 */
-  const cos = Object.values(S.corders || {}).filter(c => !map[c.id] && shipMethodOf(c) !== '自取' && docProgress('co', c).active && (c.expected || '') >= from && (c.expected || '') <= day && !Object.values(S.orders).some(o => o.type === 'sale' && o.status !== 'void' && saleCoIds(o).includes(c.id) && map[o.id]));
+  const sales = Object.values(S.orders).filter(o => o.type === 'sale' && o.status !== 'void' && !map[o.id] && !noTruckMethod(shipMethodOf(o)) && deliveryOf(o) >= from && deliveryOf(o) <= day);   /* -dr／-fb：自取、郵寄、貨運的單據不需要派車，不列在「還沒排車」 */
+  const cos = Object.values(S.corders || {}).filter(c => !map[c.id] && !noTruckMethod(shipMethodOf(c)) && docProgress('co', c).active && (c.expected || '') >= from && (c.expected || '') <= day && !Object.values(S.orders).some(o => o.type === 'sale' && o.status !== 'void' && saleCoIds(o).includes(c.id) && map[o.id]));
   return [...sales, ...cos].sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(stopDate(a)).localeCompare(String(stopDate(b))) || String(a.no).localeCompare(String(b.no)));
 }
 const stopCust = o => { const pt = S.partners[o.partnerId] || {}; return (pt.shortName || pt.name || '散客') + (o.store ? '（' + o.store + '）' : ''); };
@@ -9565,17 +9661,26 @@ const stopCust = o => { const pt = S.partners[o.partnerId] || {}; return (pt.sho
 function stopLines(o){
   if (!o) return {lines:[], note:''};
   const nm = l => l.name || (S.products[l.pid] || {}).name || '', un = l => l.unit || (S.products[l.pid] || {}).unit || '';
-  if (isCo(o)){ const pr = docProgress('co', o); return {lines:pr.lines.filter(l => l.rem > 0.0004).map(l => ({name:nm(l), unit:un(l), qty:l.rem, ordered:Number(l.qty) || 0, got:l.got, gift:!!l.gift})), note:pr.done > 0.0004 ? '客戶訂單，只列還沒出的' : '客戶訂單'}; }
-  return {lines:(o.lines || []).filter(l => Number(l.qty) > 0).map(l => ({name:nm(l), unit:un(l), qty:Number(l.qty), ordered:0, got:0, gift:!!l.gift})), note:''};
+  if (isCo(o)){ const pr = docProgress('co', o); return {lines:pr.lines.filter(l => l.rem > 0.0004).map(l => ({pid:l.pid, name:nm(l), unit:un(l), qty:l.rem, ordered:Number(l.qty) || 0, got:l.got, gift:!!l.gift})), note:pr.done > 0.0004 ? '客戶訂單，只列還沒出的' : '客戶訂單'}; }
+  return {lines:(o.lines || []).filter(l => Number(l.qty) > 0).map(l => ({pid:l.pid, name:nm(l), unit:un(l), qty:Number(l.qty), ordered:0, got:0, gift:!!l.gift})), note:''};
 }
+/* -fa：每一站的材數（才）＝這一站要出的商品，數量 × 商品材積（每單位幾才）。贈品也要裝車，照算。
+   回傳 {vol（才）, miss（有幾項商品沒設材積）, n（商品項數）, lines:[{vol, miss}]（和 stopLines 同順序）} */
+function stopVolInfo(o){
+  const x = stopLines(o); let vol = 0, miss = 0;
+  const lines = x.lines.map(l => { const u = Number((S.products[l.pid] || {}).volume) || 0; if (!(u > 0)){ miss++; return {vol:0, miss:true}; } const v = r3((Number(l.qty) || 0) * u); vol += v; return {vol:v, miss:false}; });
+  return {vol:r3(vol), miss, n:x.lines.length, lines};
+}
+function stopVolTxt(o){ if (!o) return ''; const i = stopVolInfo(o); if (!i.n) return ''; return i.vol > 0 ? num(i.vol) + ' 才' + (i.miss ? '（另有 ' + i.miss + ' 項沒設材積）' : '') : '材積未設定'; }
+const stopVolSfx = o => { const t = stopVolTxt(o); return t ? '　' + t : ''; };
 function stopItemsEl(o){
   if (!o) return null;
-  const x = stopLines(o);
+  const x = stopLines(o), vi = stopVolInfo(o), mixed = vi.vol > 0 && vi.miss > 0;   // 有的商品有材積、有的沒有：沒有的那幾行標「沒設材積」
   return h('div', {class:'stop-items', 'aria-label':'出貨商品 ' + o.no, style:'grid-column:1 / -1;margin-top:4px;padding:2px 0 2px 10px;border-left:3px solid var(--line)'},
     h('small', {class:'hint', style:'margin:0 0 2px;font-weight:600', text:'出貨商品　' + (x.lines.length ? x.lines.length + ' 項' + (x.note ? '（' + x.note + '）' : '') : (isCo(o) ? '（這張客戶訂單沒有還沒出的商品）' : '（這張單沒有商品）'))}),
-    ...x.lines.map(l => h('div', {style:'display:flex;justify-content:space-between;gap:10px;font-size:13.5px;line-height:1.55'},
+    ...x.lines.map((l, i) => { const lv = vi.lines[i]; return h('div', {style:'display:flex;justify-content:space-between;gap:10px;font-size:13.5px;line-height:1.55'},
       h('span', {style:'min-width:0;overflow-wrap:anywhere', text:l.name + (l.gift ? '（贈品）' : '') + (l.got > 0.0004 ? '（訂 ' + num(l.ordered) + '，已出 ' + num(l.got) + '）' : '')}),
-      h('b', {style:'flex:none;white-space:nowrap', text:'× ' + num(l.qty) + (l.unit ? ' ' + l.unit : '')}))));
+      h('span', {style:'flex:none;white-space:nowrap;text-align:right'}, h('b', {text:'× ' + num(l.qty) + (l.unit ? ' ' + l.unit : '')}), lv.miss ? (mixed ? h('small', {class:'hint', style:'display:inline;margin:0;color:var(--low)', 'aria-label':'沒設材積', text:'　沒設材積'}) : null) : h('small', {class:'hint', style:'display:inline;margin:0', 'aria-label':'行材積', text:'　' + num(lv.vol) + ' 才'}))); }));
 }
 function pickOrdersForTrip(date, vid, slot){
   const sel = new Set(); let back = false;
@@ -9583,7 +9688,7 @@ function pickOrdersForTrip(date, vid, slot){
   const goBtn = h('button', {class:'btn grow', disabled:true, onclick:async () => { const ids = [...sel]; if (!ids.length) return; const ok = await assignOrders(date, vid, slot, ids); if (ok){ toast('已加入 ' + ids.length + ' 張'); sh.forceClose(); } }}, '加入');
   const fill = () => { const list = unassignedOrders(date, back);
     setKids(box, list.length ? h('div', {class:'panel'}, list.map(o => h('label', {class:'row', style:'align-items:center;cursor:pointer'}, h('span', {style:'display:flex;gap:10px;align-items:center;min-width:0'}, h('input', {type:'checkbox', checked:sel.has(o.id), 'aria-label':'選取 ' + o.no, onchange:e => { if (e.target.checked) sel.add(o.id); else sel.delete(o.id); goBtn.disabled = !sel.size; goBtn.textContent = sel.size ? '加入 ' + sel.size + ' 張' : '加入'; }}),
-      h('span', {style:'min-width:0'}, h('b', null, isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:(isCo(o) ? '客戶訂單　交貨日 ' + (o.expected || '') + '　' : '') + (shipLine(o) || '（沒有送貨地址）') + (o.driver ? '　送貨員 ' + o.driver : '')}))), h('b', {text:money(o.total)}), stopItemsEl(o)))) : h('div', {class:'panel empty', text:'沒有還沒排車的銷貨單或客戶訂單'})); };
+      h('span', {style:'min-width:0'}, h('b', null, isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:(isCo(o) ? '客戶訂單　交貨日 ' + (o.expected || '') + '　' : '') + (shipLine(o) || '（沒有送貨地址）') + (o.driver ? '　送貨員 ' + o.driver : '') + stopVolSfx(o)}))), h('b', {text:money(o.total)}), stopItemsEl(o)))) : h('div', {class:'panel empty', text:'沒有還沒排車的銷貨單或客戶訂單'})); };
   put(sh.bodyEl, h('label', {class:'check'}, h('input', {type:'checkbox', 'aria-label':'包含前7天', onchange:e => { back = e.target.checked; fill(); }}), '同時列出前 7 天還沒排車的單據（銷貨單和客戶訂單）'), box);
   sh.footEl.append(goBtn); fill();
 }
@@ -9601,7 +9706,7 @@ function openDispatch(pre){
       const kmBox = (key, label) => h('div', {class:'f'}, h('label', {text:label}), h('input', {class:'in', type:'text', inputmode:'decimal', value:t[key] || '', placeholder:vehOdo(v.id) ? '目前里程 ' + num(vehOdo(v.id)) : '車上的里程表', 'aria-label':SLOTS[slot] + vehLabel(v) + label, onchange:e => { const n = toNum(e.target.value); updTrip(U.day, v.id, slot, {[key]:n > 0 ? n : ''}); }}));
       const stops = t.stops.map((st, i) => { const o = ordOf(st.orderId);
         const mv = d => { const arr = t.stops.slice(), j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; updTrip(U.day, v.id, slot, {stops:arr}); };
-        return h('div', {class:'row', style:'align-items:flex-start'}, h('span', {style:'min-width:0'}, h('button', {style:'text-align:left', onclick:() => openStopDoc(o)}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o ? stopCust(o) : '（單據已刪除）', o && o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null), h('br'), h('small', {text:o ? (isCo(o) ? '客戶訂單 ' : '') + o.no + '　' + shipLine(o) + '　' + money(o.total) : st.orderId}))),
+        return h('div', {class:'row', style:'align-items:flex-start'}, h('span', {style:'min-width:0'}, h('button', {style:'text-align:left', onclick:() => openStopDoc(o)}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o ? stopCust(o) : '（單據已刪除）', o && o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null), h('br'), h('small', {text:o ? (isCo(o) ? '客戶訂單 ' : '') + o.no + '　' + shipLine(o) + '　' + money(o.total) + stopVolSfx(o) : st.orderId}))),
           h('span', {style:'display:flex;flex-direction:column;gap:4px;align-items:flex-end'}, h('span', {style:'display:flex;gap:4px'}, h('button', {class:'ic sm', 'aria-label':'上移 ' + (i + 1), onclick:() => mv(-1)}, '↑'), h('button', {class:'ic sm', 'aria-label':'下移 ' + (i + 1), onclick:() => mv(1)}, '↓'), h('button', {class:'ic sm', 'aria-label':'移出 ' + (i + 1), onclick:() => updTrip(U.day, v.id, slot, {stops:t.stops.filter((_, j) => j !== i)})}, icon('x'))),
             o ? (() => { const opts = tripVehicles().flatMap(v2 => ['am', 'pm'].map(sl => [v2.id + '|' + sl, SLOTS[sl] + ' ' + vehLabel(v2)])).filter(([k]) => k !== v.id + '|' + slot), s4 = h('select', {class:'in', 'aria-label':'改排 ' + o.no, style:'height:34px;width:132px;font-size:13px', onchange:async e => { const [vid2, sl2] = e.target.value.split('|'); e.target.value = ''; if (!vid2) return; if (await dialog({title:'改排 ' + o.no + '？', msg:'這張單據已排在 ' + SLOTS[slot] + ' ' + vehLabel(v) + '，要改排到 ' + SLOTS[sl2] + ' ' + vehLabel(S.vehicles[vid2]) + '。（一張單據只能排在一趟）', ok:'改排'})) assignOrders(U.day, vid2, sl2, [o.id], {move:true}); }}, h('option', {value:'', text:'改排到…'}), ...opts.map(([k, t]) => h('option', {value:k, text:t}))); s4.value = ''; return s4; })() : null,
             h('span', {style:'display:flex;gap:4px;align-items:center'}, h('small', {text:'送達'}), h('input', {class:'in', type:'time', value:st.doneTime || '', 'aria-label':'送達時間 ' + (o ? o.no : i + 1), style:'height:34px;width:104px', onchange:e => { const arr = t.stops.map(x => ({...x})); arr[i].doneTime = e.target.value; updTrip(U.day, v.id, slot, {stops:arr}).then(() => { if (e.target.value && o && codWaiting(o)) openCodConfirm(o.id, {date:U.day <= today() ? U.day : today()}); }); }}), h('button', {class:'btn ghost sm', 'aria-label':'送達現在 ' + (o ? o.no : i + 1), onclick:() => { const arr = t.stops.map(x => ({...x})); arr[i].doneTime = nowHM(); updTrip(U.day, v.id, slot, {stops:arr}).then(() => { if (o && codWaiting(o)) openCodConfirm(o.id, {date:U.day <= today() ? U.day : today()}); }); }}, '現在'))), U.items ? stopItemsEl(o) : null); });
@@ -9636,7 +9741,7 @@ function openDispatch(pre){
     const fill = () => { const un = unassignedOrders(U.day, U.back);
       setKids(box, un.length ? h('section', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:'還沒排車的銷貨單'}), h('small', {text:un.length + ' 張'})), h('div', {class:'panel'}, un.map(o => { const s2 = h('select', {class:'in', 'aria-label':'排車 ' + o.no, style:'height:38px;width:150px', onchange:async e => { const [vid, slot] = e.target.value.split('|'); if (vid) await assignOrders(U.day, vid, slot, [o.id]); }}, h('option', {value:'', text:'排入…'}), ...vs.flatMap(v => Object.entries(SLOTS).map(([k, t]) => h('option', {value:v.id + '|' + k, text:t + ' ' + vehLabel(v)})))); s2.value = '';
         const s3 = h('select', {class:'in', 'aria-label':'分配外務人員 ' + o.no, style:'height:38px;width:150px', onchange:e => assignDriver([o.id], e.target.value)}, h('option', {value:'', text:'（未指定外務人員）'}), ...[...new Set([...names, o.driver].filter(Boolean))].map(n => h('option', {value:n, text:n}))); s3.value = o.driver || '';
-        return h('div', {class:'row', style:'align-items:center'}, h('span', {style:'min-width:0'}, h('b', null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:deliveryOf(o) + '　' + (orderRegion(o) || '未填地區') + '　' + shipLine(o) + '　' + money(o.total) + '　' + num(orderVolume(o)) + ' 才'})), h('span', {style:'display:flex;flex-direction:column;gap:6px'}, s3, s2), U.items ? stopItemsEl(o) : null); }))) : h('div', {class:'note', text:'這一天的銷貨單都排好車了（或還沒有銷貨單）。'})); };
+        return h('div', {class:'row', style:'align-items:center'}, h('span', {style:'min-width:0'}, h('b', null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:deliveryOf(o) + '　' + (orderRegion(o) || '未填地區') + '　' + shipLine(o) + '　' + money(o.total) + stopVolSfx(o)})), h('span', {style:'display:flex;flex-direction:column;gap:6px'}, s3, s2), U.items ? stopItemsEl(o) : null); }))) : h('div', {class:'note', text:'這一天的銷貨單都排好車了（或還沒有銷貨單）。'})); };
     const body = h('div', null, h('p', {class:'note', text:'主管在這裡把銷貨單分配給外務人員、排進每台車的上午或下午。每台車會顯示配送店家數、區域和總材積，並請你確認上午下午是否合併（中午不回公司）。'}),
       h('div', {class:'chips', style:'padding-top:0'}, [['今天', 0], ['明天', 1], ['昨天', -1]].map(([t, n]) => h('button', {class:'chip', onclick:() => { U.day = addDays(today(), n); dIn.value = U.day; rerender(); }}, t))),
       dupStops().length ? h('div', {class:'note bad', 'aria-label':'重複指派警告'}, h('b', {text:'⚠ 有 ' + dupStops().length + ' 張單據被重複指派到不同車趟'}), h('br'), '一張單據只能排在一趟。', h('button', {class:'btn sm', style:'margin-left:8px', 'aria-label':'修正重複指派', onclick:() => fixDupStops()}, '自動修正（保留最早排的）')) : null,
@@ -10077,12 +10182,19 @@ const rtCost = (r, items) => r2((items || r.items || []).reduce((a, i) => a + (N
 const rtInStock = r => !!r.returnOrderId && !!S.orders[r.returnOrderId] && S.orders[r.returnOrderId].status !== 'void';
 const rtAge = r => { const l = (r.log || []).slice(-1)[0]; return Math.max(daysBetween((l && l.d) || r.date || today(), today()), 0); };
 const rtWarnDays = () => Math.max(Number(S.set.rtWarnDays) || 7, 1);
-async function rtAdjust(r, sign, note, items){ return rtAdjustMix(r, [[items || r.items || [], sign]], note); }
+/* -fc：退回倉庫。r.wh＝登記退貨時選的倉庫（只有多個倉庫才會記）；以前的退貨沒記＝你的預設倉庫（和以前一樣）。
+   rtStockWh：這批商品「現在實際在哪個倉庫」——已經用銷貨退回單入庫的，就是那張單的倉庫；還沒入庫的，就是退回倉庫。 */
+const rtWhOf = r => { const w = r && r.wh; return w && whActive().some(x => x.id === w) ? w : (defaultWh() || WH_MAIN); };
+const rtStockWh = r => { const ro = rtRoOf(r); return ro ? orderWh(ro) : rtWhOf(r); };
+const rtWhFromSale = o => { const w = o ? (o.wh || WH_MAIN) : ''; return w && myWhs().some(x => x.id === w) ? w : defaultWh(); };
+const rtWhOpts = r => { const l = myWhs().map(w => [w.id, w.name]), cur = rtWhOf(r); if (!l.some(x => x[0] === cur)) l.unshift([cur, whName(cur)]); return l; };
+const rtWhField = (r, k) => ({k, label:'加回庫存的倉庫（選「建立調整單」才會用到）', type:'select', value:rtWhOf(r), options:rtWhOpts(r)});
+async function rtAdjust(r, sign, note, items, wh){ return rtAdjustMix(r, [[items || r.items || [], sign]], note, wh); }
 /* parts：[[商品清單, 1 或 -1], …]；加回庫存（1）、從庫存扣掉（-1）可以放在同一張調整單 */
-async function rtAdjustMix(r, parts, note){
+async function rtAdjustMix(r, parts, note, wh){
   const lines = parts.flatMap(([items, sign]) => (items || []).filter(i => S.products[i.pid] && Number(i.qty) > 0).map(i => ({pid:i.pid, name:i.name, sku:i.sku || S.products[i.pid].sku, unit:i.unit || '', qty:sign * Number(i.qty), counted:'', price:0, cost:Number(S.products[i.pid].cost) || 0})));
   if (!lines.length) throw new Error('這張退貨裡沒有可以調整庫存的商品');
-  return createOrder('adjust', {date:today(), lines, note, extra:{wh:defaultWh(), returnId:r.id, returnNo:r.no}});
+  return createOrder('adjust', {date:today(), lines, note, extra:{wh:wh || rtStockWh(r), returnId:r.id, returnNo:r.no}});
 }
 const RT_PAY = {cash:'現金', transfer:'匯款', offset:'沖抵貨款'};
 /* -dt：直接退款——退回的每項商品分成「良品」（檢查沒問題，可以再賣）或「不良品」（有瑕疵，不能再賣），並確認退款單價和金額。
@@ -10180,7 +10292,8 @@ function openReturnStep(r, kind){
     const sp = rtSplit(r), cls = rtClassified(r), inStock = rtInStock(r), canAdj = can('stock') || S.isAdmin, ro = r.returnOrderId ? S.orders[r.returnOrderId] : null, bmc = rtBmCtl(r);
     const fields = [{k:'refundAmount', label:'退款金額（確認）', value:r.refundAmount || rtRefundDefault(r), type:'number'}, {k:'refundMethod', label:'退款方式', type:'select', value:r.refundMethod || 'cash', options:Object.entries(RT_PAY)}, {k:'refundDate', label:'退款日期', value:today(), type:'date'}, {type:'node', el:bmc.el}, {k:'refundNote', label:'備註', value:''}];
     if (cls){
-      if (sp.good.length) fields.push(!inStock && canAdj ? {k:'goodAdj', label:'良品（' + sp.good.length + ' 項）：庫存怎麼處理（還沒用銷貨退回單入庫）', type:'select', value:'yes', options:[['yes', '建立調整單，把良品加回庫存'], ['no', '只記錄，不調整庫存']]} : {type:'note', text:'良品 ' + sp.good.length + ' 項：' + (inStock ? '已隨銷貨退回單入庫，不用另外處理。' : '還沒入庫，只記錄（你的角色不能調整庫存）。')});
+      if (sp.good.length) fields.push(!inStock && canAdj ? {k:'goodAdj', label:'良品（' + sp.good.length + ' 項）：庫存怎麼處理（還沒用銷貨退回單入庫）', type:'select', value:'yes', options:[['yes', '建立調整單，把良品加回庫存'], ['no', '只記錄，不調整庫存']]} : {type:'note', text:'良品 ' + sp.good.length + ' 項：' + (inStock ? '已隨銷貨退回單入庫' + (multiWh() && rtRoOf(r) ? '（' + whName(orderWh(rtRoOf(r))) + '）' : '') + '，不用另外處理。' : '還沒入庫，只記錄（你的角色不能調整庫存）。')});
+      if (sp.good.length && !inStock && canAdj && multiWh()) fields.push(rtWhField(r, 'goodWh'));
       if (sp.bad.length) fields.push({k:'badWay', label:'不良品（' + sp.bad.length + ' 項）之後怎麼處理', type:'select', value:'pending', options:[['pending', '之後再決定：退回廠商或報廢'], ['scrap', '直接報廢（記報廢成本' + (inStock && canAdj ? '，同時從庫存扣除' : '') + '）'], ['none', '不用處理，直接結案' + (inStock ? '（不良品仍留在庫存裡）' : '')]]});
     } else fields.push({k:'goods', label:'客戶退回來的商品之後怎麼處理', type:'select', value:'pending', options:[['pending', '之後再決定：退廠商、報廢或重新入庫'], ['none', '不用處理，直接結案']]});
     return rtStepSheet('登記已退款', fields,
@@ -10194,7 +10307,7 @@ function openReturnStep(r, kind){
         if (cls){
           const parts = [], scrapNow = sp.bad.length && st.badWay === 'scrap', addGood = sp.good.length && !inStock && canAdj && st.goodAdj === 'yes', cutBad = scrapNow && inStock && canAdj;
           if (addGood) parts.push([sp.good, 1]); if (cutBad) parts.push([sp.bad, -1]);
-          let adjId = ''; if (parts.length){ const a = await run(() => rtAdjustMix(r, parts, '退貨處理 ' + r.no + (addGood ? '　良品入庫' : '') + (cutBad ? '　不良品報廢' : ''))); if (!a) return false; adjId = a.id; }
+          let adjId = ''; if (parts.length){ const a = await run(() => rtAdjustMix(r, parts, '退貨處理 ' + r.no + (addGood ? '　良品入庫' : '') + (cutBad ? '　不良品報廢' : ''), addGood ? st.goodWh : '')); if (!a) return false; adjId = a.id; }
           patch = {...patch, goodDone:sp.good.length > 0, ...(sp.good.length ? {goodDate:rd} : {}), ...(addGood ? {goodAdjId:adjId} : {})};
           if (scrapNow) patch = {...patch, status:'done', after:'scrap', scrapDate:rd, scrapNote:'退款時判定為不良品', scrapLoss:rtCost(r, sp.bad), scrapAdjId:cutBad ? adjId : ''};
           else patch.status = sp.bad.length && st.badWay === 'pending' ? 'goods' : 'done';
@@ -10261,32 +10374,34 @@ function openReturnGoods(r, kind){
   }
   if (kind === 'supplierReply') return rtStepSheet('廠商回覆', [{k:'result', label:'廠商怎麼處理', type:'select', value:'replaced', options:Object.entries(RT_SUP_RES)}, {k:'amount', label:'廠商退款或折讓的金額（選填，只做紀錄）', value:'', type:'number'}, {k:'date', label:'回覆日期', value:today(), type:'date'}, {k:'note', label:'備註', value:''}],
     st => rtUpdate(r, {status:st.result === 'rejected' ? 'goods' : 'done', after:st.result === 'rejected' ? '' : 'supplier', supplierResult:st.result, supplierAmount:toNum(st.amount), supplierReplyDate:st.date || today(), supplierReplyNote:st.note.trim()}, 'supplierReply', RT_SUP_RES[st.result] + (toNum(st.amount) ? '　' + money(toNum(st.amount)) : '') + (st.note.trim() ? '　' + st.note.trim() : '')).then(ok => { if (ok) toast(st.result === 'rejected' ? '廠商拒絕了，請決定這批商品怎麼處理' : '已結案：廠商已回覆'); return ok; }), '記錄廠商回覆');
-  if (kind === 'scrap') return rtStepSheet('報廢', [{k:'date', label:'報廢日期', value:today(), type:'date'}, {k:'note', label:'報廢原因', value:'', placeholder:'例：無法修復、廠商不收'}, ...(inStock && canAdj ? [{k:'adj', label:'庫存怎麼處理（這批商品已經用銷貨退回單入庫了）', type:'select', value:'yes', options:[['yes', '建立庫存調整單，把這些商品從庫存扣掉（建議）'], ['no', '不調整庫存']]}] : [])],
+  if (kind === 'scrap') return rtStepSheet('報廢', [{k:'date', label:'報廢日期', value:today(), type:'date'}, {k:'note', label:'報廢原因', value:'', placeholder:'例：無法修復、廠商不收'}, ...(inStock && canAdj ? [{k:'adj', label:'庫存怎麼處理（這批商品已經用銷貨退回單入庫了）', type:'select', value:'yes', options:[['yes', '建立庫存調整單，把這些商品從庫存扣掉（建議）' + (multiWh() ? '（從「' + whName(rtStockWh(r)) + '」扣）' : '')], ['no', '不調整庫存']]}] : [])],
     async st => { let adjId = ''; if (inStock && canAdj && st.adj === 'yes') { const a = await run(() => rtAdjust(r, -1, '退貨報廢 ' + r.no, scope)); if (!a) return false; adjId = a.id; }
       const ok = await rtUpdate(r, {status:'done', ...(r.action ? {} : {action:'scrap'}), after:'scrap', scrapDate:st.date || today(), scrapNote:st.note.trim(), scrapLoss:loss, scrapAdjId:adjId}, 'scrap', '報廢　成本 ' + money(loss) + (adjId ? '　已扣庫存' : '')); if (ok) toast('已結案：報廢（成本 ' + money(loss) + '）' + (adjId ? '，已從庫存扣除' : '')); return ok; }, '記錄報廢');
-  if (kind === 'restock') return rtStepSheet(r.action === 'improve' ? '改善完成，重新歸位' : '重新入庫（良品）', [...(r.action === 'improve' ? [{k:'diagnosis', label:'故障原因／檢查結果', value:r.diagnosis || '', placeholder:'例：外殼刮傷、包裝破損'}, {k:'repairNote', label:'改善內容', value:r.repairNote || '', placeholder:'例：重新包裝、更換外盒'}, {k:'repairBy', label:'改善的人', value:r.repairBy || ''}, {k:'repairCost', label:'改善費用（選填，只做紀錄）', value:r.repairCost || '', type:'number'}] : []), {k:'date', label:'入庫日期', value:today(), type:'date'}, {k:'note', label:'備註（檢查結果、放在哪裡）', value:''}, ...(!inStock && canAdj ? [{k:'adj', label:'庫存怎麼處理（這批商品還沒入庫）', type:'select', value:'yes', options:[['yes', '建立庫存調整單，把這些商品加回庫存（預設倉庫）'], ['no', '只記錄，不調整庫存']]}] : [])],
-    async st => { let adjId = ''; if (!inStock && canAdj && st.adj === 'yes') { const a = await run(() => rtAdjust(r, 1, '退貨良品入庫 ' + r.no, scope)); if (!a) return false; adjId = a.id; }
+  if (kind === 'restock') return rtStepSheet(r.action === 'improve' ? '改善完成，重新歸位' : '重新入庫（良品）', [...(r.action === 'improve' ? [{k:'diagnosis', label:'故障原因／檢查結果', value:r.diagnosis || '', placeholder:'例：外殼刮傷、包裝破損'}, {k:'repairNote', label:'改善內容', value:r.repairNote || '', placeholder:'例：重新包裝、更換外盒'}, {k:'repairBy', label:'改善的人', value:r.repairBy || ''}, {k:'repairCost', label:'改善費用（選填，只做紀錄）', value:r.repairCost || '', type:'number'}] : []), {k:'date', label:'入庫日期', value:today(), type:'date'}, {k:'note', label:'備註（檢查結果、放在哪裡）', value:''}, ...(!inStock && canAdj ? [{k:'adj', label:'庫存怎麼處理（這批商品還沒入庫）', type:'select', value:'yes', options:[['yes', '建立庫存調整單，把這些商品加回庫存（預設倉庫）'], ['no', '只記錄，不調整庫存']]}] : []), ...(!inStock && canAdj && multiWh() ? [rtWhField(r, 'wh')] : [])],
+    async st => { let adjId = ''; if (!inStock && canAdj && st.adj === 'yes') { const a = await run(() => rtAdjust(r, 1, '退貨良品入庫 ' + r.no, scope, st.wh)); if (!a) return false; adjId = a.id; }
       const ok = await rtUpdate(r, {status:'done', after:'restock', restockDate:st.date || today(), restockNote:st.note.trim(), restockAdjId:adjId, ...(r.action === 'improve' ? {diagnosis:st.diagnosis.trim(), repairNote:st.repairNote.trim(), repairBy:st.repairBy.trim(), repairCost:toNum(st.repairCost), fixedDate:st.date || today()} : {})}, 'restock', '重新入庫' + (adjId ? '　已加回庫存' : (inStock ? '　（已隨銷貨退回單入庫）' : ''))); if (ok) toast('已結案：重新入庫' + (adjId ? '，庫存已增加' : '')); return ok; }, r.action === 'improve' ? '記錄歸位' : '記錄入庫');
 }
 function openReturnSaleOrder(r){
   if (reviewLock('return', r)) return toast('這張退貨處理單已覆核，要更正請先取消覆核');
   const only = {}; (r.items || []).forEach(i => { only[i.pid] = (only[i.pid] || 0) + (Number(i.qty) || 0); });
-  openOrder('sale_return', r.srcId && S.orders[r.srcId] ? {srcSale:r.srcId, rtn:{id:r.id, only}, bm:r.bm || ''} : {partnerId:r.partnerId, lines:(r.items || []).map(i => ({pid:i.pid, qty:i.qty, ...(rtHasPrice(i) ? {price:Number(i.refundPrice)} : {})})), rtn:{id:r.id, only}, bm:r.bm || ''});   /* -eo：沒有確認過退款單價的，不帶單價 → 表單依現在的售價策略算 */
+  const rwh = multiWh() && r.wh && whActive().some(w => w.id === r.wh) ? r.wh : '';   /* -fc：登記時選的退回倉庫 */
+  openOrder('sale_return', r.srcId && S.orders[r.srcId] ? {srcSale:r.srcId, rtn:{id:r.id, only, ...(rwh ? {wh:rwh} : {})}, bm:r.bm || '', ...(rwh ? {wh:rwh} : {})} : {...(rwh ? {wh:rwh} : {}), partnerId:r.partnerId, lines:(r.items || []).map(i => ({pid:i.pid, qty:i.qty, ...(rtHasPrice(i) ? {price:Number(i.refundPrice)} : {})})), rtn:{id:r.id, only}, bm:r.bm || ''});   /* -eo：沒有確認過退款單價的，不帶單價 → 表單依現在的售價策略算 */
 }
 function openReturnForm(pre){
   if (!fxGate('returns')) return;
   pre = pre || {};
   if (!can('sale') && !can('stock') && !S.isAdmin) return toast('你的角色沒有這項操作的權限');
   const ex = pre.edit || null, src0 = pre.srcOrder && S.orders[pre.srcOrder] ? S.orders[pre.srcOrder] : null;
-  const st = {date:ex ? ex.date : today(), partnerId:ex ? ex.partnerId || '' : (src0 ? src0.partnerId || '' : (pre.partnerId || '')), srcId:ex ? ex.srcId || '' : (src0 ? src0.id : ''), items:ex ? (ex.items || []).map(i => ({...i, ...(Array.isArray(i.mfgs) ? {mfgs:[...i.mfgs], scans:i.mfgs.length} : {})})) : [], reason:ex ? ex.reason || '' : '', note:ex ? ex.note || '' : ''};
+  const st = {date:ex ? ex.date : today(), partnerId:ex ? ex.partnerId || '' : (src0 ? src0.partnerId || '' : (pre.partnerId || '')), srcId:ex ? ex.srcId || '' : (src0 ? src0.id : ''), items:ex ? (ex.items || []).map(i => ({...i, ...(Array.isArray(i.mfgs) ? {mfgs:[...i.mfgs], scans:i.mfgs.length} : {})})) : [], reason:ex ? ex.reason || '' : '', note:ex ? ex.note || '' : '', wh:multiWh() ? (ex ? rtWhOf(ex) : rtWhFromSale(src0)) : '', whTouched:false};
   if (src0 && !ex) st.items = (src0.lines || []).filter(l => S.products[l.pid]).map(l => ({pid:l.pid, name:l.name, sku:l.sku, unit:l.unit || '', qty:Number(l.qty) || 1, reason:''}));
   const sh = sheet({title:ex ? '編輯退貨登記 ' + ex.no : '新增退貨登記'}), itemsBox = h('div'), srcBox = h('div'), pickBox = h('div');
   const partnerSel = h('select', {class:'in', 'aria-label':'客戶', onchange:e => { st.partnerId = e.target.value; st.srcId = ''; paintSrc(); }}, h('option', {value:'', text:'請選擇客戶'}), ...Object.values(S.partners).filter(p => p.type === 'customer').sort(cmpName).map(p => h('option', {value:p.id, text:p.name})));
   partnerSel.value = st.partnerId; const pk = custPicker(partnerSel, 'customer');
   const photoPk = photoPicker({existing:() => (ex && ex.photos ? ex.photos.length : 0)});
+  const whSel = multiWh() ? whPicker(() => st.wh, v => { st.wh = v; st.whTouched = true; }, '退回倉庫') : null;
   function paintSrc(){
     const list = st.partnerId ? Object.values(S.orders).filter(o => o.type === 'sale' && o.status !== 'void' && o.partnerId === st.partnerId).sort(cmpOrd) : [];
-    const sel = h('select', {class:'in', 'aria-label':'對應銷貨單', onchange:e => { st.srcId = e.target.value; const o = S.orders[st.srcId]; if (o){ st.items = (o.lines || []).filter(l => S.products[l.pid]).map(l => ({pid:l.pid, name:l.name, sku:l.sku, unit:l.unit || '', qty:Number(l.qty) || 1, reason:''})); paintItems(); } }}, h('option', {value:'', text:st.partnerId ? '不指定（沒有對應的銷貨單）' : '請先選擇客戶'}), ...list.slice(0, 60).map(o => h('option', {value:o.id, text:o.no + '　' + o.date + '　' + money(o.total)})));
+    const sel = h('select', {class:'in', 'aria-label':'對應銷貨單', onchange:e => { st.srcId = e.target.value; const o = S.orders[st.srcId]; if (o){ st.items = (o.lines || []).filter(l => S.products[l.pid]).map(l => ({pid:l.pid, name:l.name, sku:l.sku, unit:l.unit || '', qty:Number(l.qty) || 1, reason:''})); if (whSel && !st.whTouched){ st.wh = rtWhFromSale(o); whSel.value = st.wh; } paintItems(); } }}, h('option', {value:'', text:st.partnerId ? '不指定（沒有對應的銷貨單）' : '請先選擇客戶'}), ...list.slice(0, 60).map(o => h('option', {value:o.id, text:o.no + '　' + o.date + '　' + money(o.total)})));
     sel.value = st.srcId; setKids(srcBox, h('label', {text:'對應銷貨單（選了會帶入商品）'}), sel);
   }
   function paintItems(){
@@ -10313,7 +10428,7 @@ function openReturnForm(pre){
     const ok = await run(async () => {
       if (newPh.length) await savePhotoDocs(newPh);
       const photos = [...(ex && ex.photos ? ex.photos : []), ...newPh.map(photoMeta)];
-      const base = {date:st.date, partnerId:st.partnerId, srcId:src ? src.id : '', srcNo:src ? src.no : '', items:items.map(i => ({pid:i.pid, name:i.name, sku:i.sku, unit:i.unit || '', qty:i.qty, reason:(i.reason || '').trim(), ...(Array.isArray(i.mfgs) && i.mfgs.length ? {mfgs:i.mfgs.slice(0, 50)} : {})})), reason:st.reason.trim(), note:st.note.trim(), photos};
+      const base = {date:st.date, partnerId:st.partnerId, srcId:src ? src.id : '', srcNo:src ? src.no : '', items:items.map(i => ({pid:i.pid, name:i.name, sku:i.sku, unit:i.unit || '', qty:i.qty, reason:(i.reason || '').trim(), ...(Array.isArray(i.mfgs) && i.mfgs.length ? {mfgs:i.mfgs.slice(0, 50)} : {})})), reason:st.reason.trim(), note:st.note.trim(), photos, ...(multiWh() && st.wh ? {wh:st.wh} : {})};
       if (ex) await S.db.doc('returns/' + ex.id).update({...base, updatedAt:Date.now()});
       else { const no = 'RT' + st.date.slice(2).replace(/-/g, '') + '-' + rid(); await S.db.collection('returns').doc().set({...base, no, status:'received', action:'', log:[{s:'received', d:today(), t:Date.now(), by:S.meId || null, byName:myName(), note:'收到退貨'}], ...stamp(), at:Date.now()}); toast('已登記退貨 ' + no); }
       return true; });
@@ -10325,6 +10440,7 @@ function openReturnForm(pre){
     h('div', {class:'f'}, h('label', {text:'客戶'}), pk.el), srcBox, h('div', {class:'sec-h', style:'margin-top:10px'}, h('h2', {text:'退回的商品'})), itemsBox,
     h('div', {style:'display:flex;gap:8px;align-items:center;margin-top:8px'}, h('label', {class:'search', style:'flex:1;min-width:0;margin:0'}, icon('search'), searchIn),
       h('button', {class:'btn ghost sm', type:'button', 'aria-label':'相機掃描退貨商品', style:'flex:none', onclick:() => openCamera(c => { const r = retScan(c); if (r) return {ok:true, msg:'✓ ' + r.p.name + '　製造日期 ' + r.date}; const p = findByCode(c); if (p){ addRet(p, ''); return {ok:true, msg:'✓ ' + p.name + '（標籤沒有製造日期）'}; } return {ok:false, msg:'找不到這個商品'}; })}, '相機掃描')), pickBox,
+    ...(whSel ? [fld('退回倉庫（退回的商品放進哪個倉庫）', whSel), h('small', {class:'hint', style:'display:block;margin:-4px 0 10px', text:'之後建立銷貨退回單、良品入庫，預設都用這個倉庫（那時還可以改）。'})] : []),
     fld('退貨原因／故障描述', h('input', {class:'in', value:st.reason, placeholder:'客戶怎麼說', 'aria-label':'退貨原因', autocomplete:'off', oninput:e => { st.reason = e.target.value; }})),
     h('div', {class:'f'}, h('label', {text:'照片（最多 ' + PH_MAX + ' 張）'}), photoPk.el), fld('備註', h('input', {class:'in', value:st.note, 'aria-label':'備註', autocomplete:'off', oninput:e => { st.note = e.target.value; }})));
   sh.footEl.append(saveBtn); paintSrc(); paintItems();
@@ -10337,7 +10453,7 @@ function openReturnDetail(id){
     const pk = canPh ? photoPicker({existing:() => metas.length, onAdd:async p => { const ok = await run(async () => { await savePhotoDocs([p]); await S.db.doc('returns/' + r.id).update({photos:[...(S.returns[r.id].photos || []), photoMeta(p)]}); return true; }); if (!ok) throw new Error('照片沒有存成功'); toast('已新增照片'); }}) : null;
     const body = h('div', null,
       h('div', {class:'dhead'}, h('span', {class:'tag in', text:'退'}), h('div', null, h('b', {class:'big', text:r.no}), h('small', {text:'退貨處理　' + r.date}))),
-      h('div', {class:'panel pad', style:'margin-bottom:14px'}, kv('狀態', h('b', {text:rtStTxt(r)})), kv('處理方式', r.action ? RT_ACT[r.action] : '還沒決定'), kv('客戶', pt ? pt.name : '—'),
+      h('div', {class:'panel pad', style:'margin-bottom:14px'}, kv('狀態', h('b', {text:rtStTxt(r)})), kv('處理方式', r.action ? RT_ACT[r.action] : '還沒決定'), kv('客戶', pt ? pt.name : '—'), r.wh && multiWh() ? kv('退回倉庫', whName(r.wh)) : null,
         src ? kv('對應銷貨單', h('button', {style:'text-decoration:underline', onclick:() => openOrderDetail(src.id)}, src.no)) : null, r.reason ? kv('退貨原因', r.reason) : null, r.note ? kv('備註', r.note) : null,
         kv('登記者', (r.byName || who(r.by)) + (r.at ? '，' + fmtDT(r.at) : '')), reviewKv('return', r)),
       h('div', {class:'sec-h'}, h('h2', {text:'退回的商品'})), h('div', {class:'panel', style:'margin-bottom:14px'}, (r.items || []).map(i => h('div', {class:'mv', style:'grid-template-columns:1fr auto'}, h('span', null, h('b', {text:i.name}), rtCondOf(i) ? h('span', {class:'pill', style:'margin-left:6px', 'aria-label':'分類 ' + i.name, text:RT_COND[rtCondOf(i)]}) : null, h('br'), h('small', {text:i.sku + (i.reason ? '　' + i.reason : '') + (r.action === 'refund' && i.refundPrice !== undefined ? '　退款單價 ' + money(i.refundPrice) : '')}), Array.isArray(i.mfgs) && i.mfgs.length ? [h('br'), h('small', {class:'hint', 'aria-label':'製造日期', text:'製造日期 ' + i.mfgs.join('、')})] : null), h('b', {text:num(i.qty) + ' ' + (i.unit || '')})))),
@@ -13000,7 +13116,7 @@ function printNow(html, fname, standaloneFn, meta){
   if (!isPhoneLike() || localPrintOk()) return printLocal(html, fname, standaloneFn);
   return phonePrint(html, fname, standaloneFn, meta);
 }
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {printForTest:{kioskGuide:() => kioskGuide(), printNow:(...x) => printNow(...x), openPrintSettings:() => openPrintSettings(), stationOnline:x => stationOnline(x), isPhoneLike:() => isPhoneLike(), openPrintStation:() => openPrintStation()}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {printForTest:{printDirectBuild:(o, opt) => printDirectBuild(o, opt), printDirect:(r, opt) => printDirect(r, opt), kioskGuide:() => kioskGuide(), printNow:(...x) => printNow(...x), openPrintSettings:() => openPrintSettings(), stationOnline:x => stationOnline(x), isPhoneLike:() => isPhoneLike(), openPrintStation:() => openPrintStation()}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {slipShareForTest:{slipFormLocal:x => slipFormLocal(x), saveSlipFormLocal:(...x) => saveSlipFormLocal(...x), slipUsesShared:x => slipUsesShared(x), publishSlipShared:(...x) => publishSlipShared(...x), setSlipModeOwn:x => setSlipModeOwn(x), slipSharedOf:x => slipSharedOf(x), slipModeOwn:() => slipModeOwn(), openPrint:x => openPrint(x)}}); } catch (_) {}
 /* 套印單據送到列印站：印表機的位置補正以列印站那台電腦為準（換掉送出那台裝置的位移） */
 function stationOffset(html, form){
@@ -15694,7 +15810,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-ez';
+const APP_VERSION = '2026.10.11-fe';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -15976,15 +16092,22 @@ function histCache(){
   };
 }
 const histPriceOf = (H, pid, conv) => { if (!histOn()) return null; const b = H.map[pid]; return b ? {price:r2(conv(b.price)), date:b.date} : null; };
+/* -fd：「常買商品」只列指定的料號。freqSkus 沒設定＝預設這 7 項；設成空白＝不限制（列這位客戶買過的全部，依次數排）。
+   只影響「常買商品」這一塊；「上次成交價」「數量優惠」仍看這位客戶全部的歷史交易。 */
+const FREQ_SKUS_DEFAULT = ['S0580P0001', 'S0580P0003', 'S0580P0008', 'S3180D8101', 'S3180D8102', 'S3180D8111', 'S3180D8112'];
+const freqParse = v => String(v || '').split(/[\s,，、;；]+/).map(x => x.trim()).filter(Boolean);
+const freqSkuList = () => { const v = S.set.freqSkus; return v === undefined || v === null ? FREQ_SKUS_DEFAULT : freqParse(v); };
+const freqOnly = p => { const l = freqSkuList(); if (!l.length) return true; const up = l.map(x => x.toUpperCase()); return up.includes(String(p.sku || '').trim().toUpperCase()) || (!!p.barcode && up.includes(String(p.barcode).trim().toUpperCase())); };
 function histPanel(o){
   const box = h('div');
   const paint = () => {
     if (!o.hasPartner()){ setKids(box); return; }
-    const list = o.getHist().list.filter(b => S.products[b.pid] && S.products[b.pid].active !== false).slice(0, 12);
-    if (!list.length){ setKids(box, h('div', {class:'note', style:'margin-top:10px', text:'這位客戶還沒有歷史交易。請用下方搜尋加入商品，價格會依價格策略（沒有規則就用標準售價）帶入。'})); return; }
+    const all = o.getHist().list.filter(b => S.products[b.pid] && S.products[b.pid].active !== false), fl = freqSkuList(), list = all.filter(b => freqOnly(S.products[b.pid])).slice(0, 12);
+    if (!list.length){ setKids(box, h('div', {class:'note', style:'margin-top:10px', text:all.length && fl.length ? '這位客戶還沒買過指定的常買商品（共 ' + fl.length + ' 項）。請用下方搜尋加入商品，價格會依價格策略帶入。' : '這位客戶還沒有歷史交易。請用下方搜尋加入商品，價格會依價格策略（沒有規則就用標準售價）帶入。'})); return; }
     const todo = list.filter(b => !o.added(b.pid));
     setKids(box, h('div', {class:'sec-h', style:'margin-top:10px'}, h('h2', {text:'常買商品'}),
       todo.length ? h('button', {class:'btn ghost sm', onclick:() => todo.forEach(b => o.add(b.pid, b.q || 1))}, '全部加入') : h('small', {text:'都已加入'})),
+      fl.length ? h('small', {class:'hint', 'aria-label':'常買商品說明', style:'display:block;margin:-4px 0 6px', text:'只列指定的常買商品（這位客戶買過的）'}) : null,
       h('div', {class:'panel'}, list.map(b => { const p = S.products[b.pid], on = o.added(b.pid);
         return h('button', {class:'row', disabled:on, 'aria-label':'加入 ' + p.name, onclick:() => o.add(b.pid, b.q || 1)},
           h('span', {style:'min-width:0'}, h('b', {text:p.name}), h('br'), h('small', {text:'上次 ' + b.date + '　' + num(b.q) + ' ' + (p.unit || '') + ' × ' + money(o.conv(b.price)) + '　買過 ' + b.n + ' 次'})),
@@ -17573,6 +17696,7 @@ function openSettings(){
   const drIn = h('input', {class:'in', value:discRates().join('、'), 'aria-label':'收款折讓比例', placeholder:'例如：3、5'});
   const tolIn = h('input', {class:'in', type:'text', inputmode:'decimal', value:payTol(), 'aria-label':'收款金額允許誤差'});
   const histIn = h('input', {type:'checkbox', checked:S.set.histPrice !== false, 'aria-label':'優先帶入上次成交價'});
+  const freqIn = h('input', {class:'in', value:freqSkuList().join('、'), 'aria-label':'常買商品料號', placeholder:'留空＝不限制', autocomplete:'off'});
   const levelsIn = h('input', {class:'in', value:(S.set.levels || SET_DEFAULT.levels).join('、'), 'aria-label':'客戶等級', placeholder:'例如：一般、批發、經銷、VIP'});
   const sh = sheet({title:'系統設定'});
   const btn = h('button', {class:'btn grow', onclick:async () => {
@@ -17588,7 +17712,7 @@ function openSettings(){
     const seenMain = new Set(), whsOut = whs.map(w => { const isMain = !!(w.main && w.office && !seenMain.has(w.office)); if (isMain) seenMain.add(w.office); return {id:w.id, name:w.name.trim(), active:w.id === WH_MAIN ? true : w.active !== false, ...(w.office ? {office:w.office} : {}), ...(isMain ? {main:true} : {})}; });
     btn.disabled = true;
     const ok = await run(async () => { await S.db.doc('settings/main').set({...(S.setRaw || {}), name:nameIn.value.trim(), cur:curIn.value.trim(), allowNeg:negIn.checked, co:coIn.value.trim(), taxId:taxIn.value.trim(), tel:telIn.value.trim(), addr:addrIn.value.trim(), slipNote:slipIn.value.trim(), fax:faxIn.value.trim(), co2:co2In.value.trim(), logo:logoData || '',
-      cutoffDay:cd, defBilling:billSel.value, intAmt:intIn.checked, taxMode:taxModeSel.value, taxRate:rt, freightRate:Math.max(toNum($('#freightRateIn').value), 0), caiDiv:Math.max(toNum($('#caiDivIn').value), 1) || 27000, pickScan:$('#pickScanIn').checked, loginOn:$('#loginOnIn').checked, loginIdle:Math.max(toNum($('#loginIdleIn').value), 0), loginAdminToo:$('#loginAdminIn').checked, loginClockBtn:$('#loginClockIn').checked, punchPrompt:$('#punchPromptIn').checked, offices:($('#officesIn').value.split(/[、,，;；\s]+/).map(x => x.trim()).filter(Boolean).length ? $('#officesIn').value.split(/[、,，;；\s]+/).map(x => x.trim()).filter(Boolean) : ['總公司', '台北營業處']), drivers:$('#driversIn').value.split(/[、,，;；\s]+/).map(x => x.trim()).filter(Boolean), reviewOn:$('#revOnIn').checked, reviewSelf:$('#revSelfIn').checked, reviewFrom:$('#revFromIn').value || '', leadMin:Math.max(Math.round(toNum($('#leadMinIn').value)), 1) || 4, leadMax:Math.max(Math.round(toNum($('#leadMaxIn').value)), Math.round(toNum($('#leadMinIn').value)), 1) || 7, defSupplier:$('#defSupIn').value || '', useVelocity:$('#velOnIn').checked, velDays:Math.max(Math.round(toNum($('#velDaysIn').value)), 7) || 60, priceMode:pmodeSel.value, priceRound:proundSel.value, histPrice:histIn.checked, levels:levels.length ? levels : SET_DEFAULT.levels, warehouses:whsOut, discountRates:drates.length ? [...new Set(drates)].sort((a, b) => a - b) : [3, 5], payTol:Math.max(toNum(tolIn.value), 0)}); return true; });
+      cutoffDay:cd, defBilling:billSel.value, intAmt:intIn.checked, taxMode:taxModeSel.value, taxRate:rt, freightRate:Math.max(toNum($('#freightRateIn').value), 0), caiDiv:Math.max(toNum($('#caiDivIn').value), 1) || 27000, pickScan:$('#pickScanIn').checked, loginOn:$('#loginOnIn').checked, loginIdle:Math.max(toNum($('#loginIdleIn').value), 0), loginAdminToo:$('#loginAdminIn').checked, loginClockBtn:$('#loginClockIn').checked, punchPrompt:$('#punchPromptIn').checked, offices:($('#officesIn').value.split(/[、,，;；\s]+/).map(x => x.trim()).filter(Boolean).length ? $('#officesIn').value.split(/[、,，;；\s]+/).map(x => x.trim()).filter(Boolean) : ['總公司', '台北營業處']), drivers:$('#driversIn').value.split(/[、,，;；\s]+/).map(x => x.trim()).filter(Boolean), reviewOn:$('#revOnIn').checked, reviewSelf:$('#revSelfIn').checked, reviewFrom:$('#revFromIn').value || '', leadMin:Math.max(Math.round(toNum($('#leadMinIn').value)), 1) || 4, leadMax:Math.max(Math.round(toNum($('#leadMaxIn').value)), Math.round(toNum($('#leadMinIn').value)), 1) || 7, defSupplier:$('#defSupIn').value || '', useVelocity:$('#velOnIn').checked, velDays:Math.max(Math.round(toNum($('#velDaysIn').value)), 7) || 60, priceMode:pmodeSel.value, priceRound:proundSel.value, histPrice:histIn.checked, freqSkus:freqParse(freqIn.value).join('、'), levels:levels.length ? levels : SET_DEFAULT.levels, warehouses:whsOut, discountRates:drates.length ? [...new Set(drates)].sort((a, b) => a - b) : [3, 5], payTol:Math.max(toNum(tolIn.value), 0)}); return true; });
     btn.disabled = false;
     if (ok){ toast('已儲存設定'); sh.forceClose(); }
   }}, '儲存');
@@ -17625,6 +17749,7 @@ function openSettings(){
     h('div', {class:'sec-h', style:'margin-top:4px'}, h('h2', {text:'價格策略'})),
     fld('客戶等級（用「、」分隔，可指定給客戶並套用等級價）', levelsIn), fld('多條規則符合時', pmodeSel), fld('規則算出的單價', proundSel),
     h('label', {class:'check'}, histIn, '銷貨、訂單、報價優先帶入這位客戶的上次成交價（沒有歷史成交價才依價格策略）'),
+    fld('「常買商品」只列這些料號（用「、」或逗號分開；留空＝列出這位客戶買過的全部）', freqIn),
     h('button', {class:'btn ghost', style:'width:100%;margin-bottom:8px', 'aria-label':'價格等級與折扣', onclick:openPriceLevels}, '價格等級與折扣（依客戶類別、商品類別、數量、期間設定）'),
     h('button', {class:'btn ghost', style:'width:100%;margin-bottom:8px', onclick:openPriceRules}, '管理價格規則（' + Object.values(S.prules).filter(r => r.enabled !== false).length + ' 條啟用）'),
     h('button', {class:'btn ghost', style:'width:100%;margin-bottom:14px', 'aria-label':'價格策略匯入匯出', onclick:openPriceIO}, '價格策略匯入／匯出（Excel／CSV）'),
