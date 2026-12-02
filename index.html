@@ -3316,6 +3316,7 @@ try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {m
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {qtyHistForTest:{beats:(a, hp) => qtyRuleBeatsHist(a, hp), openQuote:ex => openQuoteForm(ex)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {stopVolForTest:{stopVolInfo:o => stopVolInfo(o), stopVolTxt:o => stopVolTxt(o), orderVolume:o => orderVolume(o), volOfTrip:t => volOfTrip(t)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {scanFixForTest:SCANFIX, noTruckForTest:m => noTruckMethod(m)}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashCheckForTest:{ledgerCashCheck:U => ledgerCashCheck(U), dsLedgerCashCheck:U => dsLedgerCashCheck(U), payTermShort:p => payTermShort(p), dsLedgerQuery:(t, U) => dsLedgerQuery(t, U), openLedgerQuery:t => openLedgerQuery(t), openExport:d => openExport(d)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {labelFitForTest:{labelNameFit:(...x) => labelNameFit(...x), labelWrapLines:(...x) => labelWrapLines(...x), labelFitOn:c => labelFitOn(c), labelHTML:(...x) => labelHTML(...x), loadLabelPrefs:() => loadLabelPrefs(), openLabelPrint:x => openLabelPrint(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {freqForTest:{freqSkuList:() => freqSkuList(), freqOnly:p => freqOnly(p), freqParse:x => freqParse(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {rtWhForTest:{rtWhOf:r => rtWhOf(r), rtStockWh:r => rtStockWh(r), rtWhFromSale:o => rtWhFromSale(o)}}); } catch (_) {}
@@ -13550,7 +13551,7 @@ function openDisStep(opt, it, wid, orderNo, done){
 }
 /* -ev：揀貨時主動顯示「拆解／組裝工單」。工單＝組成作業（AS）、拆解作業（DA）的單據；
    「做出」某商品＝那張單上這個商品的 sgn 是正的（組成：成品；拆解：拆出來的組件）。只看沒作廢、同倉庫、最近 60 天的。 */
-const PICK_WO_DAYS = 60, PICK_WO_MAX = 3, PICK_WO_OPEN = new Set();
+const PICK_WO_DAYS = 60, PICK_WO_OPEN = new Set();
 function pickWoIndex(wid, nos){
   const t = today(), idx = new Map();
   for (const x of Object.values(S.orders)){
@@ -13562,12 +13563,6 @@ function pickWoIndex(wid, nos){
   for (const a of idx.values()) a.sort((p, q) => (q.linked - p.linked) || String(q.o.date || '').localeCompare(String(p.o.date || '')) || (q.o.at || 0) - (p.o.at || 0));
   return idx;
 }
-const woSummary = x => {
-  const o = x.o, l = x.out, unit = l.unit || '';
-  if (o.type === 'assembly'){ const cs = (o.lines || []).filter(z => Number(z.sgn) < 0); return '組成 ' + num(l.qty) + ' ' + unit + '「' + l.name + '」' + (cs.length ? '（用 ' + cs.slice(0, 3).map(z => z.name + ' ' + num(z.qty)).join('、') + (cs.length > 3 ? '…' : '') + '）' : ''); }
-  const src = (o.lines || []).find(z => Number(z.sgn) < 0);
-  return '拆解' + (src ? ' ' + num(src.qty) + ' ' + (src.unit || '') + '「' + src.name + '」' : '') + ' → 得到 ' + num(l.qty) + ' ' + unit + '「' + l.name + '」';
-};
 function openPickOrder(orderId, opts){
   if (!fxGate('picking')) return;
   opts = opts || {};
@@ -13715,34 +13710,32 @@ function openPickOrder(orderId, opts){
       catch (_) { readPick(x.id).then(p => { pks[x.id] = p; bLoaded.add(x.id); got(); }); }
     }
   }
-  /* -ev：這個商品是拆解／組裝做出來的 → 主動顯示工單。庫存夠＝收成一行（點開看）；庫存不足＝自動展開，做法和「開始」按鈕在下面的庫存不足提示 */
-  function workHow(c, P, own, wos){
-    const unit = c.unit || '', rows = [];
-    if (own){ const b = bomOf(P), build = bomBuildable(P, wid);
-      rows.push(h('div', {'aria-label':'組裝做法', style:'margin-top:8px'}, h('b', {style:'display:block', text:'組裝：1 ' + unit + '「' + c.name + '」＝ ' + b.map(x => S.products[x.pid].name + ' ×' + num(Number(x.qty))).join(' ＋ ')}),
-        ...b.map(x => { const cp = S.products[x.pid]; return h('small', {style:'display:block', text:'・' + cp.name + ' 每 1 要 ' + num(Number(x.qty)) + ' ' + (cp.unit || '') + '（庫存 ' + num(stockAt(x.pid, wid)) + '）　' + pickWhere(shelfAll(cp, wid))}); }),
-        h('small', {class:'hint', style:'display:block', text:'組件目前最多可組 ' + num(build) + ' ' + unit}))); }
-    const os = disOptions(c.pid, c.qty, wid).filter(op => op.F.active !== false && (op.fstock > 0.0004 || wos.some(x => x.o.bomPid === op.F.id))).slice(0, 3);   // 成品沒庫存、又沒拆過的不列（不夠時的補貨方式在庫存不足提示）
-    if (os.length) rows.push(h('div', {'aria-label':'拆解做法', style:'margin-top:8px'}, ...os.map(op => h('div', {style:'margin-bottom:4px'}, h('b', {style:'display:block', text:'拆解：1 ' + (op.F.unit || '') + '「' + op.F.name + '」→ 得到 ' + num(op.per) + ' ' + unit}), h('small', {style:'display:block', text:'成品在' + pickWhere(shelfAll(op.F, wid)) + '，成品庫存 ' + num(op.fstock)}), op.plan && op.plan.hint ? h('small', {style:'display:block', text:'提示：' + op.plan.hint}) : null))));
-    if (!rows.length) return null;
-    return h('div', {'aria-label':'拆組做法'}, ...rows, h('small', {class:'hint', style:'display:block;margin-top:6px', text:'庫存夠，現在不用拆或組，這裡只是讓你知道這個商品怎麼來的；真的不夠時按「數量不足」，會有補貨方式。'}));
+  /* -fj：這個商品是拆解／組裝做出來的 → 只列「要用的元件」：圖片、名稱、數量、架位。
+     有組成（BOM）＝組裝用的元件，數量是做 1 個要幾個；沒有組成、是拆解做出來的＝拆解來源（成品圖片、名稱、拆 1 得幾個、架位）。
+     庫存夠＝收成一行（點開看）；庫存不足＝這裡不顯示，補貨方式（拆解／組裝、按鈕）在下面的庫存不足提示 */
+  function compRow(cp, qTxt, qSub){
+    const pic = prodPics(cp)[0], pk = pic ? null : prodPacks(cp)[0], ph = pic || pk, box = 'flex:none;width:56px;height:56px;border-radius:8px;';
+    const img = ph ? h('button', {type:'button', 'aria-label':'放大照片 ' + cp.sku, style:'padding:0;border:1px solid var(--line);overflow:hidden;line-height:0;background:var(--soft);' + box, onclick:() => openProductPhoto(cp, pic ? 'photo' : 'pack', 0)}, h('img', {src:ph.thumb, alt:cp.name, style:'width:56px;height:56px;object-fit:cover;display:block'}))
+      : h('div', {'aria-label':'沒有照片', style:'display:grid;place-items:center;background:var(--soft);color:var(--ink3);font-size:11px;' + box, text:'沒照片'});
+    return h('div', {'aria-label':'元件 ' + cp.sku, style:'display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)'}, img,
+      h('div', {style:'min-width:0;flex:1'}, h('div', {'aria-label':'元件名稱', style:'font-weight:800;color:var(--ink);overflow-wrap:anywhere', text:cp.name}), h('div', {'aria-label':'元件架位', style:'color:var(--brand);font-weight:700;overflow-wrap:anywhere', text:pickWhere(shelfAll(cp, wid))})),
+      h('div', {style:'flex:none;text-align:right'}, h('b', {'aria-label':'元件數量', style:'font-size:20px;color:var(--ink)', text:qTxt}), qSub ? h('small', {style:'display:block', text:qSub}) : null));
+  }
+  function workRows(c, P, own, wos){
+    const unit = c.unit || '';
+    if (own) return {title:'🔧 組裝元件', note:'做 1 ' + unit + ' 要用：', rows:bomOf(P).map(x => { const cp = S.products[x.pid]; return compRow(cp, '×' + num(Number(x.qty)), cp.unit || ''); })};
+    const os = disOptions(c.pid, c.qty, wid).filter(op => op.F.active !== false && (op.fstock > 0.0004 || wos.some(x => x.o.bomPid === op.F.id))).slice(0, 3);   // 成品沒庫存、又沒拆過的不列
+    if (!os.length) return null;
+    return {title:'🔧 拆解來源', note:'拆下面的成品，可以得到「' + c.name + '」：', rows:os.map(op => compRow(op.F, '1 ' + (op.F.unit || ''), '得 ' + num(op.per) + ' ' + unit))};
   }
   function workPrompt(c){
     const P = S.products[c.pid], wos = WO.get(c.pid) || [], own = !!P && hasBom(P) && P.active !== false; if (!wos.length && !own) return null;
-    const short = needOf(c) > 0, open = short || PICK_WO_OPEN.has(c.pid), nLink = wos.filter(x => x.linked).length;
-    const title = wos.length ? '🔧 這個商品是拆解／組裝做出來的：最近有 ' + wos.length + ' 張工單' + (nLink ? '（' + nLink + ' 張是這張單據的）' : '') : '🔧 這個商品是組合商品，用組件組裝而成';
-    const head = short ? h('b', {'aria-label':'拆組工單', text:title}) : h('button', {type:'button', class:'btn ghost', style:'width:100%;text-align:left;min-height:44px;white-space:normal', 'aria-label':'拆組工單', 'aria-expanded':String(open), onclick:() => { if (PICK_WO_OPEN.has(c.pid)) PICK_WO_OPEN.delete(c.pid); else PICK_WO_OPEN.add(c.pid); paint(); }}, title + (open ? '　▾' : '　▸'));
+    if (needOf(c) > 0) return null;   // 庫存不足：補貨方式在下面的庫存不足提示
+    const wk = workRows(c, P, own, wos); if (!wk || !wk.rows.length) return null;
+    const open = PICK_WO_OPEN.has(c.pid), title = wk.title + '（' + wk.rows.length + ' 項）';
+    const head = h('button', {type:'button', class:'btn ghost', style:'width:100%;text-align:left;min-height:44px;white-space:normal', 'aria-label':'拆組工單', 'aria-expanded':String(open), onclick:() => { if (PICK_WO_OPEN.has(c.pid)) PICK_WO_OPEN.delete(c.pid); else PICK_WO_OPEN.add(c.pid); paint(); }}, title + (open ? '　▾' : '　▸'));
     if (!open) return h('div', {style:'margin:10px 0 0'}, head);
-    const kids = [head];
-    if (wos.length){
-      kids.push(h('small', {style:'display:block;margin-top:6px;font-weight:700', text:'工單（最近 ' + PICK_WO_DAYS + ' 天，點開看單據）'}),
-        h('div', {class:'panel', 'aria-label':'工單清單', style:'margin-top:4px'}, wos.slice(0, PICK_WO_MAX).map(x => h('button', {class:'row', type:'button', 'aria-label':'工單 ' + x.o.no, style:'text-align:left', onclick:() => openOrderDetail(x.o.id)},
-          h('span', {style:'min-width:0'}, h('b', {text:TYPES[x.o.type].label + ' ' + x.o.no}), x.linked ? h('span', {class:'tag adj', style:'margin-left:6px', text:'這張單據的'}) : null, h('br'), h('small', {style:'overflow-wrap:anywhere', text:(x.o.date || '') + '　' + woSummary(x)}), x.o.note ? [h('br'), h('small', {class:'hint', style:'overflow-wrap:anywhere', text:x.o.note})] : null),
-          h('small', {class:'chev', text:'›'})))));
-      if (wos.length > PICK_WO_MAX) kids.push(h('small', {class:'hint', style:'display:block', text:'還有 ' + (wos.length - PICK_WO_MAX) + ' 張，到「單據查詢」看。'}));
-    }
-    if (!short){ const hw = workHow(c, P, own, wos); if (hw) kids.push(hw); }
-    return h('div', {class:'note', style:'margin:10px 0 0', 'aria-label':'拆組工單內容'}, ...kids);
+    return h('div', {class:'note', style:'margin:10px 0 0', 'aria-label':'拆組工單內容'}, head, h('small', {style:'display:block;margin:6px 0 2px;font-weight:700', text:wk.note}), h('div', {'aria-label':'元件清單'}, ...wk.rows));
   }
   /* 這一項不夠時的提示：① 其他架位 ② 拆解（大包裝、組合商品在哪個架位、拆幾個）③ 組裝（每個組件在哪個架位、拿幾個、夠組幾個） */
   function disPrompt(c){
@@ -13830,7 +13823,7 @@ function openPickOrder(orderId, opts){
   if (B) bSubscribe();
   else try { unsub = S.db.doc('picks/' + orderId).onSnapshot(apply, () => null); } catch (_) { readPick(orderId).then(p => { pk = p; paint(); }); }
 }
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {pickNavForTest:{navShelf, navZone, navRoute, navStations, navCue, navSay, itemSpeech, pickItems, mergePickItems, allocParts, batchZones, batchOrders, openMergePick:(...x) => openMergePick(...x), pickWoIndex:(...x) => pickWoIndex(...x), woSummary, PICK_WO_OPEN}}); } catch(_){}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {pickNavForTest:{navShelf, navZone, navRoute, navStations, navCue, navSay, itemSpeech, pickItems, mergePickItems, allocParts, batchZones, batchOrders, openMergePick:(...x) => openMergePick(...x), pickWoIndex:(...x) => pickWoIndex(...x), PICK_WO_OPEN}}); } catch(_){}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {dqForTest:{repCalc, repDocRows, openRepDocs, summarize, ordSpan, ordFiltered, rangeOf, dsOrders:() => dsOrders(), dsReport:() => dsReport()}}); } catch(_){}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {codForTest:{unassignedOrders, cashStampOn, codWaiting, cashSaleOf, cashPending, awaitCash, openCashPending, codNeedShip, codAmtOf, paidDateOf, openCodConfirm, collectRows:(a, b) => collectRows(a, b), aging:t => aging(t), cashRows:() => cashEntries(), openOrderDetail:x => openOrderDetail(x), openOrder:(...x) => openOrder(...x), openPayment:(...x) => openPayment(...x), openSettle:(...x) => openSettle(...x), planBatch:r => planBatch(r), remindPreview:p => remindPreview(p), deliveryRows:(d, v) => deliveryRows(d, v), stampItems:o => stampItems(o), openDispatch:x => openDispatch(x)}}); } catch(_){}
 /* ---- 拆解作業設定（作業人員先設定好，揀貨人員照提示做） ---- */
@@ -14478,6 +14471,30 @@ function dsLedgerQuery(type, U){
   const rows = q.rows.map(o => { const pt = S.partners[o.partnerId]; return [pt.name, o.no, o.date, dueDateOf(o), docBillMonth(o, pt), o.total || 0, effPaid(o), dueOf(o), Math.max(daysBetween(dueDateOf(o), t), 0)]; });
   return {title:U.mode === 'due' ? '未收款明細（依到期日）' : '未沖帳餘額明細（依單據日期）', sub:cn + '　期間 ' + rng, filename:(U.mode === 'due' ? '未收款明細' : '未沖帳餘額明細'), sections:[{name:'明細', cols, rows, foot:['合計', '', '', '', '', q.gross, r2(q.gross - q.total), q.total, '']}]};
 }
+/* -fi：現金及支票收款表（應收查詢 → 匯出 → 報表格式）。只列客戶的現金、支票（票據）收款，一筆收款一列；退票、作廢的不列（它們的收款已作廢）；轉帳、折讓、銷貨單開單當場收現不列。
+   現金折讓%：該筆現金收款自己記的折讓比例；沒有的話，用同一位客戶、同一天、同一次沖帳（批次號相同或時間最接近）的折讓紀錄。
+   帳款月份：這筆收款沖銷的單據的帳款月份（沖到好幾個月就全列）；還沒沖到單據的留白。付款方式：客戶資料裡的付款方式。 */
+const payTermShort = pt => { pt = pt || {}; if (['cod', 'transfer', 'pickup', 'cash3', 'cash5'].includes(pt.payMethod)) return PAYM[pt.payMethod]; const b = billingOf(pt), n = Number(pt.termDays) || 0; return b === 'cycle' ? (n ? '月結（結帳後 ' + n + ' 天）' : '月結') : (b === 'days' ? n + ' 天內付款' : '現金／即期'); };
+function ledgerCashCheck(U){
+  const all = Object.values(S.payments), disc = all.filter(p => p.method === 'discount' && p.status !== 'void' && p.dir !== 'out' && Number(p.pct) > 0);
+  const pctOf = pm => { if (Number(pm.pct) > 0) return Number(pm.pct); let best = null;
+    for (const d of disc){ if (d.partnerId !== pm.partnerId || d.date !== pm.date) continue; if ((d.batchNo || pm.batchNo) && d.batchNo !== pm.batchNo) continue; const gap = Math.abs((d.at || 0) - (pm.at || 0)); if (gap > 600000) continue; if (!best || gap < best.gap) best = {gap, pct:Number(d.pct)}; }
+    return best ? best.pct : 0; };
+  const monthsOf = pm => { const set = new Set(); for (const al of pm.allocations || []){ const o = S.orders[al.orderId]; if (o && Number(al.amount) > 0) set.add(docBillMonth(o, S.partners[pm.partnerId])); } if (BM_RE.test(String(pm.overMonth || '')) && Number(pm.overpay) > 0) set.add(pm.overMonth); return [...set].sort(); };
+  const list = all.filter(pm => pm.dir !== 'out' && pm.status !== 'void' && (pm.method === 'cash' || pm.method === 'note') && S.partners[pm.partnerId] && S.partners[pm.partnerId].type === 'customer' && (!U.cust || pm.partnerId === U.cust) && inRange(pm.date, U))
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)) || S.partners[a.partnerId].name.localeCompare(S.partners[b.partnerId].name, 'zh-TW') || (a.at || 0) - (b.at || 0));
+  const rows = list.map(pm => { const pt = S.partners[pm.partnerId], n = pm.noteId ? S.notes[pm.noteId] : null, isCash = pm.method === 'cash', pct = isCash ? pctOf(pm) : 0;
+    const raw = String((n && n.note) || pm.note || '').trim(), memo = isCash ? raw : raw.replace(/[\s　]*票據\s*\S+$/, '').trim();
+    return {pm, pt, isCash, row:[pm.date, pt.name, isCash ? (pm.amount || 0) : null, isCash ? '' : (n ? n.no : ((String(pm.note || '').match(/票據\s*(\S+)/) || [])[1] || '')), isCash ? '' : (n ? n.dueDate || '' : ''), isCash ? null : (pm.amount || 0), memo, monthsOf(pm).join('、'), pct ? pct + '%' : '', payTermShort(pt)]}; });
+  const cash = rows.filter(r => r.isCash), chk = rows.filter(r => !r.isCash);
+  return {rows:rows.map(r => r.row), nCash:cash.length, nCheck:chk.length, cashSum:r2(cash.reduce((a, r) => a + (r.pm.amount || 0), 0)), checkSum:r2(chk.reduce((a, r) => a + (r.pm.amount || 0), 0))};
+}
+function dsLedgerCashCheck(U){
+  const q = ledgerCashCheck(U), rng = (U.from || '不限') + ' ~ ' + (U.to || '不限'), cn = U.cust && S.partners[U.cust] ? S.partners[U.cust].name : '全部客戶';
+  const cols = [XC('收款日期', 'text', 12), XC('客戶名稱', 'text', 22), XC('現金', 'money', 12), XC('票號', 'text', 14), XC('到期日', 'text', 12), XC('支票金額', 'money', 13), XC('備註', 'text', 24), XC('帳款月份', 'text', 12), XC('現金折讓%', 'text', 10), XC('付款方式', 'text', 18)];
+  return {title:'現金及支票收款表', sub:cn + '　期間 ' + rng + '　現金 ' + q.nCash + ' 筆、支票 ' + q.nCheck + ' 張', filename:'現金及支票收款表', landscape:true,
+    sections:[{name:'現金及支票收款', cols, rows:q.rows, foot:['合計', '', q.cashSum, '', '', q.checkSum, '', '', '', '']}]};
+}
 function openLedgerQuery(type){
   const isAR = type === 'customer', U = {from:'', to:'', cust:'', mode:'open', method:''};
   const modes = [['open', '未沖帳餘額明細'], ['due', isAR ? '未收款（依到期日）' : '未付款（依到期日）'], ['pay', isAR ? '收款沖帳明細' : '付款沖帳明細']];
@@ -14504,7 +14521,7 @@ function openLedgerQuery(type){
           ...[['cash', '現金'], ['transfer', '轉帳'], ['note', '票據'], ['other', '其他']].filter(([k]) => q.by[k].n).map(([k, t]) => h('div', {class:'pd-tile'}, h('b', {text:t}), h('small', {text:q.by[k].n + ' 筆'}), h('span', {text:money(q.by[k].amt)}))),
           h('div', {class:'pd-tile'}, h('b', {text:'折讓合計'}), h('small', {text:q.by.discount.n + ' 筆'}), h('span', {text:money(q.disc)}))),
         q.rows.length ? payDetailList(q.rows) : h('div', {class:'panel empty', text:'這段期間沒有紀錄'})));
-    const foot = see('export') ? [h('button', {class:'btn grow', onclick:() => openExport(dsLedgerQuery(type, U))}, icon('down'), '匯出（PDF／Excel）')] : [];
+    const foot = see('export') ? [h('button', {class:'btn grow', onclick:() => { const ds = dsLedgerQuery(type, U); if (isAR) ds.alts = [{name:'現金及支票收款表', ds:dsLedgerCashCheck(U)}]; openExport(ds); }}, icon('down'), '匯出（PDF／Excel）')] : [];   /* -fi：應收查詢的匯出多一個報表格式 */
     return {body, foot};
   });
 }
@@ -15852,7 +15869,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fh';
+const APP_VERSION = '2026.10.11-fj';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -18153,11 +18170,11 @@ function dsToCsv(ds){
   });
   return csvText(out);
 }
-function openExport(ds){
-  if (!ds || !ds.sections || !ds.sections.length) return toast('沒有可匯出的資料');
+function openExport(ds0){
+  if (!ds0 || !ds0.sections || !ds0.sections.length) return toast('沒有可匯出的資料');
+  /* -fi：ds.alts＝[{name, ds}]：同一個查詢可以換的其他報表格式（應收查詢的「現金及支票收款表」）；視窗最上面多「報表格式」 */
+  let ds = ds0; const alts = (ds0.alts || []).filter(a => a && a.ds && a.ds.sections && a.ds.sections.length), fmts = [{name:ds0.fmtName || ds0.title, ds:ds0}, ...alts];
   const st = {fmt:'xlsx', landscape:ds.landscape === undefined ? true : !!ds.landscape, fs:22, inc:{}};
-  const main = ds.sections.filter(s => !s.opt), optS = ds.sections.filter(s => s.opt);
-  const rowsN = main.reduce((a, s) => a + s.rows.length, 0), colsN = Math.max(...main.map(s => s.cols.length));
   const sh = sheet({title:'匯出查詢結果'});
   const opts = h('div');
   const chips = h('div', {class:'chips', style:'padding-top:0'}, [['xlsx', 'Excel（.xlsx）'], ['pdf', 'PDF'], ['csv', 'CSV']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.fmt === k, onclick:e => { st.fmt = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); paintOpts(); }}, t)));
@@ -18165,7 +18182,12 @@ function openExport(ds){
     h('div', {class:'f'}, h('label', {text:'紙張方向（A4）'}), h('div', {class:'chips', style:'padding-top:0'}, [[true, '橫式'], [false, '直式']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.landscape === k, onclick:e => { st.landscape = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); }}, t)))),
     h('div', {class:'f'}, h('label', {text:'字級'}), h('div', {class:'chips', style:'padding-top:0'}, [[18, '小'], [22, '中'], [27, '大']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.fs === k, onclick:e => { st.fs = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); }}, t)))),
     h('p', {class:'hint', text:'PDF 每頁是排好版的圖片，可以直接列印或傳送，但文字無法選取複製；需要再編輯請匯出 Excel。'})) : (st.fmt === 'xlsx' ? h('p', {class:'hint', text:'Excel 檔保留數字格式，可篩選、可排序；多個表會分成不同工作表。'}) : h('p', {class:'hint', text:'CSV 是純文字檔（含中文，可用 Excel 開啟）。'})));
-  paintOpts();
+  const headBox = h('div'), optBox = h('div'), fmtBox = h('div');
+  const paintInfo = () => { const main = ds.sections.filter(s => !s.opt), optS = ds.sections.filter(s => s.opt), rowsN = main.reduce((a, s) => a + s.rows.length, 0), colsN = Math.max(...main.map(s => s.cols.length));
+    setKids(headBox, h('div', {class:'panel pad', style:'margin-bottom:14px'}, h('b', {text:ds.title}), ds.sub ? h('div', null, h('small', {text:ds.sub})) : null, h('small', {text:'共 ' + rowsN + ' 列 × ' + colsN + ' 欄' + (ds.sections.length > 1 ? '，' + ds.sections.length + ' 個表' : '')})));
+    setKids(optBox, optS.map(o2 => h('label', {class:'check'}, h('input', {type:'checkbox', 'aria-label':'含' + o2.name, onchange:e => { st.inc[o2.name] = e.target.checked; }}), '一併匯出「' + o2.name + '」（' + o2.rows.length + ' 列）'))); };
+  const paintFmts = () => { if (!alts.length) return; setKids(fmtBox, h('div', {class:'f'}, h('label', {text:'報表格式'}), h('div', {class:'chips', style:'padding-top:0;flex-wrap:wrap'}, fmts.map(f => h('button', {class:'chip', 'aria-pressed':ds === f.ds, 'aria-label':'報表格式 ' + f.name, onclick:() => { ds = f.ds; st.inc = {}; st.landscape = ds.landscape === undefined ? true : !!ds.landscape; paintFmts(); paintInfo(); paintOpts(); }}, f.name))))); };
+  paintFmts(); paintInfo(); paintOpts();
   const btn = h('button', {class:'btn grow', onclick:async () => {
     btn.disabled = true; const old = btn.textContent; btn.textContent = '產生中…';
     await new Promise(r => setTimeout(r, 30));
@@ -18180,10 +18202,7 @@ function openExport(ds){
     } catch (e) { console.error(e); toast('產生檔案失敗：' + ((e && e.message) || e)); }
     btn.disabled = false; btn.textContent = old;
   }}, '匯出');
-  put(sh.bodyEl,
-    h('div', {class:'panel pad', style:'margin-bottom:14px'}, h('b', {text:ds.title}), ds.sub ? h('div', null, h('small', {text:ds.sub})) : null, h('small', {text:'共 ' + rowsN + ' 列 × ' + colsN + ' 欄' + (ds.sections.length > 1 ? '，' + ds.sections.length + ' 個表' : '')})),
-    h('div', {class:'f'}, h('label', {text:'檔案格式'}), chips),
-    optS.map(o2 => h('label', {class:'check'}, h('input', {type:'checkbox', 'aria-label':'含' + o2.name, onchange:e => { st.inc[o2.name] = e.target.checked; }}), '一併匯出「' + o2.name + '」（' + o2.rows.length + ' 列）')), opts);
+  put(sh.bodyEl, fmtBox, headBox, h('div', {class:'f'}, h('label', {text:'檔案格式'}), chips), optBox, opts);
   sh.footEl.append(btn);
 }
 const exportBtn = getDs => see('export') ? h('button', {class:'btn ghost sm', onclick:() => openExport(getDs())}, icon('down'), '匯出') : null;
