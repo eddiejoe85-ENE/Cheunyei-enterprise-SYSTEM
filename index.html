@@ -15056,9 +15056,9 @@ function cashPeriod(U){
   if (U.cat) run_ = 0;
   const rows = inR.map(e => { const d = cashDelta(e, F); run_ = r2(run_ + d); return {...e, delta:d, bal:run_}; });
   const tin = r2(rows.reduce((a, e) => a + Math.max(e.delta, 0), 0)), tout = r2(rows.reduce((a, e) => a + Math.max(-e.delta, 0), 0));
-  const byCat = {};
+  const byCat = {}, ord = cashCats().map(c => c.id), rk = id => { const i = ord.indexOf(id); return i >= 0 ? i : (id === 'sys_xfer' ? 1000 : 900); };   // -fg：依「零用金項目」的順序
   for (const e of rows){ if (!e.delta) continue; const b = byCat[e.catId] || (byCat[e.catId] = {catId:e.catId, in:0, out:0}); if (e.delta > 0) b.in = r2(b.in + e.delta); else b.out = r2(b.out - e.delta); }
-  return {rows, opening, tin, tout, end:U.cat ? r2(tin - tout) : r2(opening + tin - tout), byCat:Object.values(byCat), total:cashBalance(all, ''), fund:F, funds:CASH_FUNDS.map(f => ({...f, bal:cashBalance(all, f.id)}))};
+  return {rows, opening, tin, tout, end:U.cat ? r2(tin - tout) : r2(opening + tin - tout), byCat:Object.values(byCat).sort((a, b) => rk(a.catId) - rk(b.catId)), total:cashBalance(all, ''), fund:F, funds:CASH_FUNDS.map(f => ({...f, bal:cashBalance(all, f.id)}))};
 }
 function dsCash(U){
   const q = cashPeriod(U), rng = (U.from || '不限') + ' ~ ' + (U.to || '不限');
@@ -15133,13 +15133,22 @@ function openCashCats(){
   const sh = sheet({title:'零用金項目'});
   const box = h('div');
   const cfg = {sale:cashSaleIn(), purch:cashPurchOut(), fund:cashAutoFund(), car:cashFuelCar(), pre:String(S.set.cashFuelPre || '')};
-  const paint = () => setKids(box, cats.map((c, i) => h('div', {style:'display:flex;gap:8px;align-items:center;margin-bottom:8px'},
-    h('input', {class:'in', value:c.name, maxlength:12, 'aria-label':'項目名稱 ' + (i + 1), oninput:e => { c.name = e.target.value; }}),
-    h('select', {class:'in', style:'width:92px;flex:none', 'aria-label':'項目方向 ' + (i + 1), disabled:!!c.sys && c.id === 'sys_fuel', onchange:e => { c.dir = e.target.value; }}, ...[['in', '收入'], ['out', '支出'], ['both', '收支']].map(([v, t]) => h('option', {value:v, text:t, selected:c.dir === v}))),
-    !c.sys && !used(c.id) ? h('button', {class:'ic sm', 'aria-label':'刪除項目 ' + (i + 1), onclick:() => { cats.splice(i, 1); paint(); }}, icon('x')) : h('span', {style:'width:36px;flex:none', title:c.sys ? '系統連動項目' : '已有紀錄使用'}))),
+  /* -fg：↑ ↓ 調整順序。移動後那一列暫時標色，方便眼睛跟著它；按鈕留在原本的方向，可以連續點 */
+  const move = (i, d, dirLabel) => { const j = i + d; if (j < 0 || j >= cats.length) return; const id = cats[i].id; [cats[i], cats[j]] = [cats[j], cats[i]]; paint();
+    const row = box.querySelector('[data-cat="' + id + '"]'); if (!row) return;
+    row.style.background = 'var(--brands)'; if (row.scrollIntoView) row.scrollIntoView({block:'nearest'});
+    const nb = row.querySelector('[aria-label="' + dirLabel + ' ' + (j + 1) + '"]'), ob = row.querySelector('[aria-label="' + (d < 0 ? '下移項目 ' : '上移項目 ') + (j + 1) + '"]'); const f = nb && !nb.disabled ? nb : ob; if (f) f.focus({preventScroll:true});
+    setTimeout(() => { if (row.isConnected) row.style.background = ''; }, 1400); };
+  const paint = () => setKids(box, cats.map((c, i) => h('div', {'data-cat':c.id, style:'display:flex;gap:6px;align-items:center;margin-bottom:6px;padding:3px 4px;border-radius:10px;transition:background .5s'},
+    h('button', {type:'button', class:'btn plain sm', style:'flex:none;min-width:34px;padding:0 6px;color:var(--ink2)', 'aria-label':'上移項目 ' + (i + 1), disabled:i === 0, onclick:() => move(i, -1, '上移項目')}, '↑'),
+    h('button', {type:'button', class:'btn plain sm', style:'flex:none;min-width:34px;padding:0 6px;color:var(--ink2)', 'aria-label':'下移項目 ' + (i + 1), disabled:i === cats.length - 1, onclick:() => move(i, 1, '下移項目')}, '↓'),
+    h('input', {class:'in', style:'min-width:0;flex:1', value:c.name, maxlength:12, 'aria-label':'項目名稱 ' + (i + 1), oninput:e => { c.name = e.target.value; }}),
+    h('select', {class:'in', style:'width:80px;flex:none', 'aria-label':'項目方向 ' + (i + 1), disabled:!!c.sys && c.id === 'sys_fuel', onchange:e => { c.dir = e.target.value; }}, ...[['in', '收入'], ['out', '支出'], ['both', '收支']].map(([v, t]) => h('option', {value:v, text:t, selected:c.dir === v}))),
+    !c.sys && !used(c.id) ? h('button', {class:'ic sm', 'aria-label':'刪除項目 ' + (i + 1), onclick:() => { cats.splice(i, 1); paint(); }}, icon('x')) : h('span', {style:'width:32px;flex:none', title:c.sys ? '系統連動項目' : '已有紀錄使用'}))),
     h('button', {class:'btn ghost sm', onclick:() => { cats.push({id:'c' + rid().toLowerCase(), name:'新項目', dir:'out'}); paint(); }}, icon('plus'), '新增項目'));
   put(sh.bodyEl,
-    h('p', {class:'note', text:'「貨款」會自動接收現金收款，「油料費」會自動接收勾選「由零用金支付」的加油紀錄，這兩個是系統連動項目，可以改名但不能刪除。用過的項目也不能刪除。'}), box,
+    h('p', {class:'note', text:'「貨款」會自動接收現金收款，「油料費」會自動接收勾選「由零用金支付」的加油紀錄，這兩個是系統連動項目，可以改名但不能刪除。用過的項目也不能刪除。'}),
+    h('p', {class:'hint', 'aria-label':'項目排序說明', text:'用每一列左邊的 ↑ ↓ 調整順序（改完要按下面的「儲存」）。記帳的項目選單、帳簿的項目篩選、項目彙總、年度統計表都依這個順序。'}), box,
     h('div', {class:'sec-h', style:'margin-top:14px'}, h('h2', {text:'自動同步規則'})),
     h('label', {class:'check'}, h('input', {type:'checkbox', checked:cfg.sale, 'aria-label':'銷貨當場收款計入', onchange:e => { cfg.sale = e.target.checked; }}), '銷貨單「當場收款」的金額計入貨款收入'),
     h('label', {class:'check'}, h('input', {type:'checkbox', checked:cfg.purch, 'aria-label':'付供應商現金扣零用金', onchange:e => { cfg.purch = e.target.checked; }}), '付給供應商的現金（付款、進貨當場付款）從零用金支出'),
@@ -15149,7 +15158,7 @@ function openCashCats(){
     h('div', {class:'sec-h', style:'margin-top:14px'}, h('h2', {text:'油料費依車輛分項目'})),
     h('label', {class:'check'}, h('input', {type:'checkbox', checked:cfg.car, 'aria-label':'油料費依車輛分項目', onchange:e => { cfg.car = e.target.checked; }}), '加油（由零用金支付）依車牌，記到各車自己的項目'),
     fld('項目名稱前綴', h('input', {class:'in', value:cfg.pre, maxlength:16, placeholder:'油料費-', 'aria-label':'油料費項目前綴', autocomplete:'off', oninput:e => { cfg.pre = e.target.value; }})),
-    h('small', {class:'hint', text:'例：前綴填「6225油料費-」，BRB-9167 的油錢就記到「6225油料費-BRB-9167」。每台車自動一個項目（新增車輛會自動多一個），不用在上面手動新增；以前的加油紀錄也會跟著歸到各車。手動記的紀錄不會自動變，要自己改「項目」。'}));
+    h('small', {class:'hint', text:'例：前綴填「6225油料費-」，BRB-9167 的油錢就記到「6225油料費-BRB-9167」。每台車自動一個項目（新增車輛會自動多一個），不用在上面手動新增；各車的項目固定排在所有項目的最後（依車牌），不能調整順序；以前的加油紀錄也會跟著歸到各車。手動記的紀錄不會自動變，要自己改「項目」。'}));
   let saving = false;
   const btn = h('button', {class:'btn grow', onclick:async () => {
     if (saving) return;
@@ -15832,7 +15841,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-ff';
+const APP_VERSION = '2026.10.11-fg';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
