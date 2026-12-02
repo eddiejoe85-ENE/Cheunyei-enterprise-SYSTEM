@@ -15056,9 +15056,12 @@ function cashPeriod(U){
   if (U.cat) run_ = 0;
   const rows = inR.map(e => { const d = cashDelta(e, F); run_ = r2(run_ + d); return {...e, delta:d, bal:run_}; });
   const tin = r2(rows.reduce((a, e) => a + Math.max(e.delta, 0), 0)), tout = r2(rows.reduce((a, e) => a + Math.max(-e.delta, 0), 0));
-  const byCat = {}, ord = cashCats().map(c => c.id), rk = id => { const i = ord.indexOf(id); return i >= 0 ? i : (id === 'sys_xfer' ? 1000 : 900); };   // -fg：依「零用金項目」的順序
-  for (const e of rows){ if (!e.delta) continue; const b = byCat[e.catId] || (byCat[e.catId] = {catId:e.catId, in:0, out:0}); if (e.delta > 0) b.in = r2(b.in + e.delta); else b.out = r2(b.out - e.delta); }
-  return {rows, opening, tin, tout, end:U.cat ? r2(tin - tout) : r2(opening + tin - tout), byCat:Object.values(byCat).sort((a, b) => rk(a.catId) - rk(b.catId)), total:cashBalance(all, ''), fund:F, funds:CASH_FUNDS.map(f => ({...f, bal:cashBalance(all, f.id)}))};
+  const ord = cashCats().map(c => c.id), rk = id => { const i = ord.indexOf(id); return i >= 0 ? i : (id === 'sys_xfer' ? 1000 : 900); };   // -fg：依「零用金項目」的順序
+  const agg = list => { const m = {}; for (const e of list){ if (!e.delta) continue; const b = m[e.catId] || (m[e.catId] = {catId:e.catId, in:0, out:0}); if (e.delta > 0) b.in = r2(b.in + e.delta); else b.out = r2(b.out - e.delta); } return Object.values(m).sort((a, b) => rk(a.catId) - rk(b.catId)); };
+  const byCat = agg(rows);
+  /* -fh：byCatAll＝這段期間所有項目的彙總（不受「項目篩選」影響）：畫面上的「項目彙總」用它，篩選後還能直接點別的項目；匯出用 byCat（和明細一致） */
+  const byCatAll = U.cat ? agg(vis.filter(e => inRange(e.date, U)).map(e => ({catId:e.catId, delta:cashDelta(e, F)}))) : byCat;
+  return {rows, opening, tin, tout, end:U.cat ? r2(tin - tout) : r2(opening + tin - tout), byCat, byCatAll, total:cashBalance(all, ''), fund:F, funds:CASH_FUNDS.map(f => ({...f, bal:cashBalance(all, f.id)}))};
 }
 function dsCash(U){
   const q = cashPeriod(U), rng = (U.from || '不限') + ' ~ ' + (U.to || '不限');
@@ -15250,7 +15253,8 @@ function cashView(){
   if (!U.init){ const [a, b] = rangeOf('month'); U.from = a; U.to = b; U.init = true; }
   const redraw = () => draw();
   const q = cashPeriod(U);
-  const catSel = h('select', {class:'in', 'aria-label':'項目篩選', onchange:e => { U.cat = e.target.value; redraw(); }}, h('option', {value:'', text:'全部項目'}), ...cashCats().map(c => h('option', {value:c.id, text:c.name})));
+  const catSel = h('select', {class:'in', 'aria-label':'項目篩選', onchange:e => { U.cat = e.target.value; redraw(); }}, h('option', {value:'', text:'全部項目'}), ...cashCats().map(c => h('option', {value:c.id, text:c.name})),
+    U.cat && !cashCats().some(c => c.id === U.cat) ? h('option', {value:U.cat, text:U.cat === 'sys_xfer' ? '轉撥' : cashCatName(U.cat)}) : null);
   catSel.value = U.cat;
   const fundChips = h('div', {class:'chips', style:'padding:12px 0 8px', 'aria-label':'零用金篩選'}, [['', '全部（合計）'], ...CASH_FUNDS.map(f => [f.id, f.name])].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':(q.fund || '') === k, 'aria-label':'看 ' + t, onclick:() => { U.fund = k; redraw(); }}, t)));
   wrap.append(
@@ -15266,8 +15270,15 @@ function cashView(){
       can('cash') ? h('button', {class:'btn ghost', 'aria-label':'零用金轉撥', onclick:() => openCashXfer(null)}, '轉撥（主管↔出納）') : null,
       S.isAdmin ? h('button', {class:'btn ghost', onclick:openCashCats}, '編輯項目') : null, h('button', {class:'btn ghost', 'aria-label':'零用金年度統計表', onclick:() => openCashYear()}, '年度統計表'), exportBtn(() => dsCash(U))),
     h('div', {style:'height:8px'}), dateRangeBar(U, redraw), fld('項目', catSel));
-  if (q.byCat.length) wrap.append(h('div', {class:'sec-h'}, h('h2', {text:'項目彙總'})), h('div', {class:'panel'}, q.byCat.map(b => h('div', {class:'row'}, h('span', {text:b.catId === 'sys_xfer' ? '轉撥' : cashCatName(b.catId)}), h('span', {class:'right'}, b.in ? h('b', {text:'+' + money(b.in)}) : null, b.in && b.out ? h('br') : null, b.out ? h('b', {class:'overdue', text:'−' + money(b.out)}) : null)))));
-  wrap.append(h('div', {class:'sec-h', style:'margin-top:14px'}, h('h2', {text:'明細（共 ' + q.rows.length + ' 筆）'})));
+  /* -fh：點項目彙總的一列＝只看這個項目的明細（和「項目篩選」同一個篩選）；再點一次取消 */
+  const catName = id => id === 'sys_xfer' ? '轉撥' : cashCatName(id);
+  const pickCat = id => { U.cat = U.cat === id ? '' : id; U.jump = !!U.cat; redraw(); };
+  if (q.byCatAll.length) wrap.append(h('div', {class:'sec-h'}, h('h2', {text:'項目彙總'}), h('small', {class:'hint', 'aria-label':'項目彙總說明', text:U.cat ? '再點一次取消篩選' : '點一個項目，只看它的明細'})), h('div', {class:'panel'}, q.byCatAll.map(b => { const on = U.cat === b.catId;
+    return h('button', {class:'row', 'aria-pressed':on, 'aria-label':(on ? '取消只看 ' : '只看 ') + catName(b.catId) + ' 的明細', style:on ? 'background:var(--brands)' : '', onclick:() => pickCat(b.catId)},
+      h('span', {text:(on ? '✓ ' : '') + catName(b.catId)}), h('span', {class:'right'}, b.in ? h('b', {text:'+' + money(b.in)}) : null, b.in && b.out ? h('br') : null, b.out ? h('b', {class:'overdue', text:'−' + money(b.out)}) : null)); })));
+  wrap.append(h('div', {class:'sec-h', style:'margin-top:14px;scroll-margin-top:64px', 'data-cash-detail':'1'}, h('h2', {text:'明細（共 ' + q.rows.length + ' 筆）'}),
+    U.cat ? h('button', {class:'btn ghost sm', 'aria-label':'取消項目篩選', onclick:() => { U.cat = ''; redraw(); }}, '只看「' + catName(U.cat) + '」　✕') : null));
+  if (U.jump){ U.jump = false; setTimeout(() => { const t = document.querySelector('[data-cash-detail]'); if (t && t.scrollIntoView) t.scrollIntoView({block:'start', behavior:'smooth'}); }, 40); }
   const rows = q.rows.slice().reverse();
   wrap.append(rows.length ? h('div', {class:'panel'}, rows.slice(0, 120).map(e => h('button', {class:'row', onclick:() => {
       if (e.manual){ if (e.expId && S.expdocs[e.expId]) return openExpDetail(e.expId); if (can('cash')) openCashEntry({...S.cashbook[e.id], id:e.id}); return; }
@@ -15841,7 +15852,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fg';
+const APP_VERSION = '2026.10.11-fh';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
