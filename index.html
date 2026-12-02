@@ -3320,6 +3320,7 @@ try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {c
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {labelFitForTest:{labelNameFit:(...x) => labelNameFit(...x), labelWrapLines:(...x) => labelWrapLines(...x), labelFitOn:c => labelFitOn(c), labelHTML:(...x) => labelHTML(...x), loadLabelPrefs:() => loadLabelPrefs(), openLabelPrint:x => openLabelPrint(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {pickDriversForTest:{pickDriversOf:(...x) => pickDriversOf(...x), pickTripDrivers:() => pickTripDrivers(), assignedMap:() => assignedMap()}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {prodShelfForTest:{dsProductShelf:() => dsProductShelf(), dsProductMaster:() => dsProductMaster(), openExport:x => openExport(x), openImport:() => openImport(), xlsxBuild:x => xlsxBuild(x), dsToCsv:x => dsToCsv(x)}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {maintTableForTest:{MT_DEF:() => MT_DEF, mtItemsOf:v => mtItemsOf(v), mtCols:v => mtCols(v), mtRows:v => mtRows(v), mtDue:v => mtDue(v), mtDueTxt:(...x) => mtDueTxt(...x), mtKmTxt:x => mtKmTxt(x), mtPrintHTML:(...x) => mtPrintHTML(...x), mtCellsOf:(...x) => mtCellsOf(...x), dsMaintTable:v => dsMaintTable(v), openMaintTable:x => openMaintTable(x), openMaintForm:(...x) => openMaintForm(...x), openMtSetup:x => openMtSetup(x), openVehicle:x => openVehicle(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {freqForTest:{freqSkuList:() => freqSkuList(), freqOnly:p => freqOnly(p), freqParse:x => freqParse(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {rtWhForTest:{rtWhOf:r => rtWhOf(r), rtStockWh:r => rtStockWh(r), rtWhFromSale:o => rtWhFromSale(o)}}); } catch (_) {}
 const NOTE_BASIS = {due:['到期日', n => n.dueDate], issue:['收（開）票日', n => n.issueDate], deposit:['託收日', n => n.depositDate || ''], cash:['兌現日', n => n.cashDate || '']};
@@ -5983,14 +5984,133 @@ function openVehicleForm(id){
     ex ? h('label', {class:'check'}, h('input', {type:'checkbox', checked:ex.active !== false, onchange:e => { run(async () => { await S.db.doc('vehicles/' + id).update({active:e.target.checked}); return true; }); }}), '啟用（停用後不會出現在新增紀錄的選單）') : null);
   sh.footEl.append(btn); capTxt();
 }
-function openMaintForm(vid, ex){
+/* ================= -fm：車輛維護表（里程 × 保養項目） =================
+   每台車自己的項目與週期（km）存在車輛資料 mtItems（沒設定用預設＝BQZ-3207 維護表的欄位）；車型規格等放 mtInfo。
+   每次保養仍是一筆保養紀錄（maint）：多了 cells:{項目代號:內容}（勾了哪些項目、各寫什麼）。以前的紀錄（沒有 cells）依項目名稱放進對應的欄，對不上放「其它」。
+   「其它」固定放最後、沒有週期。下次保養里程＝這個項目最近一次的里程＋週期。 */
+const MT_DEF = [['a', 'A.機油&油芯', 5000], ['b', 'B.空氣芯', 20000], ['c', 'C.方向機油', 30000], ['d1', 'D.汽油芯', 40000], ['d2', 'D.煞車油', 40000], ['d3', 'D.齒輪油', 40000], ['d4', 'D.水箱精', 40000], ['d5', 'D.正時皮帶', 40000], ['f', '剎車皮(前)', 45000], ['r', '剎車皮(後)', 45000], ['e1', 'E.水幫浦', 150000], ['e2', 'E.火星塞', 50000], ['w', '雨刷', 0], ['t1', '前輪', 0], ['t2', '後輪', 0]].map(([k, n, km]) => ({k, n, km}));
+const MT_OTHER = {k:'other', n:'其它', km:0};
+const mtItemsOf = v => (v && Array.isArray(v.mtItems) && v.mtItems.length ? v.mtItems : MT_DEF).filter(x => x && x.k && x.n && x.k !== 'other').map(x => ({k:String(x.k), n:String(x.n), km:Math.max(Number(x.km) || 0, 0)}));
+const mtCols = v => [...mtItemsOf(v), MT_OTHER];
+const mtPlain = n => String(n || '').replace(/^[A-Za-z][.．、]\s*/, '').trim();
+const mtKmTxt = km => !(km > 0) ? '' : km >= 10000 ? '每 ' + (Math.round(km / 1000) / 10) + ' 萬 km' : '每 ' + num(km) + ' km';
+function mtCellsOf(m, cols){
+  const out = {};
+  if (m.cells && typeof m.cells === 'object'){ for (const [k, t] of Object.entries(m.cells)) if (cols.some(c => c.k === k)) out[k] = String(t == null ? '' : t).trim(); return out; }
+  const it = String(m.item || ''), hit = cols.find(c => c.k !== 'other' && mtPlain(c.n) && it.includes(mtPlain(c.n)));
+  out[hit ? hit.k : 'other'] = (it + (m.note ? '　' + m.note : '')).trim();
+  return out;
+}
+const mtRows = v => { const cols = mtCols(v); return vehMaint(v.id).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.odo || 0) - (b.odo || 0) || (a.at || 0) - (b.at || 0)).map(m => ({m, cells:mtCellsOf(m, cols)})); };
+function mtDue(v){
+  const cols = mtCols(v), rows = mtRows(v), cur = vehOdo(v.id), out = {};
+  for (const c of cols){ if (!(c.km > 0)) continue;
+    const hit = rows.filter(r => c.k in r.cells), last = hit.filter(r => r.m.odo > 0).sort((a, b) => b.m.odo - a.m.odo)[0];
+    if (!hit.length){ out[c.k] = {st:'none'}; continue; }
+    if (!last){ out[c.k] = {st:'noodo'}; continue; }
+    const due = last.m.odo + c.km, left = due - cur;
+    out[c.k] = {st:left < 0 ? 'over' : left <= Math.max(Math.round(c.km * 0.1), 100) ? 'soon' : 'ok', due, left, lastOdo:last.m.odo};
+  }
+  return out;
+}
+const mtDueTxt = (c, d) => !(c.km > 0) ? '' : !d || d.st === 'none' ? '還沒有紀錄' : d.st === 'noodo' ? '上次沒寫里程' : num(d.due) + ' km\n' + (d.left < 0 ? '已超過 ' + num(-d.left) + ' km' : (d.st === 'soon' ? '快到了，剩 ' : '還有 ') + num(d.left) + ' km');
+const mtInfoLines = v => { const i = (v && v.mtInfo) || {}; return [['車型規格', i.spec], ['車身編號', i.vin], ['重新掛牌', i.reg], ['保固', i.warranty], ['每年燃料稅', i.fuelTax], ['牌照稅', i.licTax]].filter(x => String(x[1] || '').trim()); };
+function dsMaintTable(v){
+  const cols = mtCols(v), rows = mtRows(v), due = mtDue(v), cur = vehOdo(v.id), info = mtInfoLines(v).map(x => x[0] + '：' + x[1]).join('　');
+  const cellTxt = (r, c) => c.k in r.cells ? (r.cells[c.k] || '✓') : '';
+  const body = rows.map(r => [r.m.odo ? num(r.m.odo) : '', r.m.date || '', r.m.vendor || '', Number(r.m.cost) > 0 ? Number(r.m.cost) : null, ...cols.map(c => cellTxt(r, c))]);
+  body.push(['下次保養里程', '', '', null, ...cols.map(c => c.km > 0 ? mtDueTxt(c, due[c.k]).replace('\n', '　') : '')]);
+  return {title:vehLabel(v) + '　維護表', sub:'目前里程 ' + (cur ? num(cur) + ' km' : '尚無紀錄') + '　' + today() + (info ? '　' + info : ''), filename:'車輛維護表_' + String(v.plate || '').replace(/[\\/:*?"<>|]/g, '_'), landscape:true, noPdf:true,
+    sections:[{name:'維護表', cols:[XC('里程（km）', 'text', 13), XC('日期', 'text', 12), XC('保養地點', 'text', 12), XC('金額', 'money', 10), ...cols.map(c => XC(c.n + (c.km ? '（' + mtKmTxt(c.km) + '）' : ''), 'text', 24))], rows:body}]};
+}
+/* 維護表列印：A4 橫式，文字自動換行（匯出的 PDF 欄位太多會截字，所以匯出只給 Excel／CSV，要紙本用這個） */
+function mtPrintHTML(v, standalone){
+  const e = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
+  const cols = mtCols(v), rows = mtRows(v), due = mtDue(v), cur = vehOdo(v.id), info = mtInfoLines(v).map(x => x[0] + '：' + x[1]).join('　');
+  const head = '<tr><th>里程／日期</th><th>保養地點</th><th>金額</th>' + cols.map(c => '<th>' + e(c.n) + (c.km ? '<br><small>' + e(mtKmTxt(c.km)) + '</small>' : '') + '</th>').join('') + '</tr>';
+  const body = rows.map(r => '<tr><td><b>' + e(r.m.odo ? num(r.m.odo) + ' km' : '—') + '</b><br>' + e(r.m.date || '') + '</td><td>' + e(r.m.vendor || '') + '</td><td class="n">' + e(Number(r.m.cost) > 0 ? money(r.m.cost) : '') + '</td>' + cols.map(c => '<td>' + e(c.k in r.cells ? (r.cells[c.k] || '✓') : '') + '</td>').join('') + '</tr>').join('');
+  const foot = '<tr class="f"><td><b>下次保養</b></td><td colspan="2">目前 ' + e(cur ? num(cur) + ' km' : '—') + '</td>' + cols.map(c => '<td>' + e(mtDueTxt(c, due[c.k])).replace(/\n/g, '<br>') + '</td>').join('') + '</tr>';
+  return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>車輛維護表</title><style>@page{size:A4 landscape;margin:8mm}body{font:8pt "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#000}h1{font-size:13pt;margin:0 0 2px}p{margin:0 0 6px;font-size:8.5pt}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #444;padding:2px 3px;vertical-align:top;overflow-wrap:anywhere;font-size:7.5pt}th{background:#eee}th small{font-weight:400}td.n{white-space:nowrap}tr.f td{background:#f4f4f4;font-weight:700}thead{display:table-header-group}tr{page-break-inside:avoid}@media print{.bar{display:none}}</style></head><body>' +
+    (standalone ? '<div class="bar" style="text-align:right"><button onclick="window.print()">列印</button></div>' : '') + '<h1>' + e(vehLabel(v)) + '　維護表</h1><p>目前里程 ' + e(cur ? num(cur) + ' km' : '尚無紀錄') + '　' + e(today()) + (info ? '　' + e(info) : '') + '</p>' +
+    '<table><colgroup><col style="width:15mm"><col style="width:11mm"><col style="width:13mm">' + cols.map(() => '<col>').join('') + '</colgroup><thead>' + head + '</thead><tbody>' + body + foot + '</tbody></table></body></html>';
+}
+function openMaintTable(vid){
+  if (!S.vehicles[vid]) return;
+  const st = {desc:false};
+  liveSheet({title:'車輛維護表'}, ['vehicles', 'maint', 'fuellogs'], sh => {
+    const v = S.vehicles[vid]; if (!v) return false;
+    const cols = mtCols(v), rows = mtRows(v), due = mtDue(v), cur = vehOdo(vid), canEdit = can('vehicle');
+    const nOver = cols.filter(c => (due[c.k] || {}).st === 'over').length, nSoon = cols.filter(c => (due[c.k] || {}).st === 'soon').length;
+    const col = d => d && d.st === 'over' ? 'var(--zero)' : d && d.st === 'soon' ? 'var(--low)' : 'var(--ink)';
+    const cell = (txt, extra) => h('td', {style:'text-align:left;vertical-align:top;white-space:pre-wrap;min-width:110px;max-width:240px;overflow-wrap:anywhere;background:var(--panel);' + (extra || ''), text:txt});
+    const mkTable = () => { const list = st.desc ? rows.slice().reverse() : rows; return h('table', {class:'tbl', 'aria-label':'維護表', style:'font-size:13px'},
+      h('thead', null, h('tr', null, h('th', {style:'left:0;z-index:2;min-width:96px', text:'里程／日期'}), h('th', {text:'保養地點'}), h('th', {text:'金額'}),
+        ...cols.map(c => h('th', {'aria-label':'欄 ' + c.n, style:'min-width:110px;white-space:normal'}, c.n, c.km ? h('small', {style:'display:block;font-weight:400', text:mtKmTxt(c.km)}) : null)))),
+      h('tbody', null, list.map(r => h('tr', {'aria-label':'維護紀錄 ' + (r.m.date || '') + ' ' + (r.m.odo || ''), style:canEdit ? 'cursor:pointer' : '', onclick:canEdit ? () => openMaintForm(vid, r.m, {table:true}) : null},
+        h('td', {style:'position:sticky;left:0;background:var(--panel);vertical-align:top;text-align:left'}, h('b', {text:r.m.odo ? num(r.m.odo) + ' km' : '—'}), h('small', {style:'display:block;font-weight:400;color:var(--ink3)', text:r.m.date || ''})), h('td', {style:'vertical-align:top', text:r.m.vendor || ''}), h('td', {style:'vertical-align:top;white-space:nowrap', text:Number(r.m.cost) > 0 ? money(r.m.cost) : ''}),
+        ...cols.map(c => cell(c.k in r.cells ? (r.cells[c.k] || '✓') : ''))))),
+      h('tfoot', null, h('tr', {'aria-label':'下次保養里程'}, h('td', {style:'position:sticky;left:0;background:var(--soft);font-weight:700;vertical-align:top', text:'下次保養'}), h('td', {colspan:2, style:'background:var(--soft);vertical-align:top', text:'目前 ' + (cur ? num(cur) + ' km' : '—')}),
+        ...cols.map(c => cell(mtDueTxt(c, due[c.k]), 'background:var(--soft);font-weight:700;color:' + col(due[c.k])))))); };
+    const info = mtInfoLines(v), dyn = h('div');
+    const paintDyn = () => setKids(dyn, h('div', {class:'chips', style:'padding-top:0'}, [[false, '舊→新'], [true, '新→舊']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.desc === k, 'aria-label':'排序 ' + t, onclick:() => { st.desc = k; paintDyn(); }}, t)), rows.length ? h('button', {class:'chip', style:'margin-left:auto', 'aria-label':'列印維護表', onclick:() => printNow(mtPrintHTML(v, false), '車輛維護表_' + (v.plate || '') + '.html', () => mtPrintHTML(v, true))}, '🖨 列印') : null),
+      rows.length ? h('div', {style:'overflow:auto;max-height:68vh;border:1px solid var(--line);border-radius:10px', 'aria-label':'維護表捲動區'}, mkTable()) : h('div', {class:'panel empty', text:'還沒有維護紀錄。按「新增維護紀錄」，勾選這次做了哪些保養項目。'}));
+    paintDyn();
+    const body = h('div', null,
+      h('div', {class:'panel pad', style:'margin-bottom:8px'}, h('div', {style:'display:flex;justify-content:space-between;gap:8px;align-items:baseline'}, h('b', {class:'lg', text:vehLabel(v)}), h('b', {'aria-label':'目前里程', text:cur ? num(cur) + ' km' : '尚無紀錄'})),
+        info.length ? h('small', {style:'display:block;margin-top:4px;overflow-wrap:anywhere', 'aria-label':'車輛資料', text:info.map(([k, t]) => k + ' ' + t).join('　')}) : null),
+      nOver || nSoon ? h('div', {class:'note ' + (nOver ? 'bad' : 'warn'), 'aria-label':'保養提醒', style:'margin-bottom:10px', text:(nOver ? '⚠ ' + nOver + ' 項已經超過保養里程' : '') + (nOver && nSoon ? '，' : '') + (nSoon ? nSoon + ' 項快到了' : '') + '（看最下面「下次保養」那一列）'}) : null,
+      dyn,
+      h('small', {class:'hint', style:'display:block;margin-top:6px', text:'下次保養里程＝這個項目最近一次的里程＋週期；週期和項目名稱在「設定」裡改。點一列可以修改。'}));
+    const foot = [see('export') && rows.length ? h('button', {class:'btn ghost', 'aria-label':'匯出維護表', onclick:() => openExport(dsMaintTable(v))}, icon('down'), '匯出') : null,
+      canEdit ? h('button', {class:'btn ghost', 'aria-label':'維護表設定', onclick:() => openMtSetup(vid)}, '設定') : null,
+      canEdit ? h('button', {class:'btn grow', 'aria-label':'新增維護紀錄', onclick:() => openMaintForm(vid, null, {table:true})}, icon('plus'), '新增維護紀錄') : null].filter(Boolean);
+    return {body, foot};
+  });
+}
+function openMtSetup(vid){
+  const v0 = S.vehicles[vid]; if (!v0) return;
+  if (!can('vehicle')) return toast('你的角色沒有這項操作的權限');
+  const st = {items:mtItemsOf(v0).map(x => ({...x})), info:{spec:'', vin:'', reg:'', warranty:'', fuelTax:'', licTax:'', ...(v0.mtInfo || {})}};
+  const sh = sheet({title:'維護表設定　' + vehLabel(v0)}), listBox = h('div');
+  const used = k => Object.values(S.maint).filter(m => m.vehicleId === vid && m.cells && typeof m.cells === 'object' && k in m.cells).length;
+  const mv = (i, d) => { const j = i + d; if (j < 0 || j >= st.items.length) return; [st.items[i], st.items[j]] = [st.items[j], st.items[i]]; paint(); };
+  const del = i => { const it = st.items[i], n = used(it.k); if (n) return toast('「' + it.n + '」這一欄已經有 ' + n + ' 筆紀錄，不能刪除（可以改名）'); st.items.splice(i, 1); paint(); };
+  const paint = () => setKids(listBox, ...st.items.map((it, i) => h('div', {'aria-label':'項目 ' + (i + 1), style:'display:flex;gap:6px;align-items:center;margin-bottom:6px'},
+    h('input', {class:'in', value:it.n, 'aria-label':'項目名稱 ' + (i + 1), style:'flex:1;min-width:0', oninput:e => { it.n = e.target.value; }}),
+    h('input', {class:'in', value:it.km || '', inputmode:'numeric', placeholder:'週期 km', 'aria-label':'週期 ' + (i + 1), style:'width:92px', oninput:e => { it.km = Math.max(Math.round(toNum(e.target.value)) || 0, 0); }}),
+    h('button', {class:'ic sm', type:'button', 'aria-label':'上移 ' + (i + 1), style:'color:var(--ink2)', onclick:() => mv(i, -1)}, '↑'), h('button', {class:'ic sm', type:'button', 'aria-label':'下移 ' + (i + 1), style:'color:var(--ink2)', onclick:() => mv(i, 1)}, '↓'),
+    h('button', {class:'ic sm', type:'button', 'aria-label':'刪除項目 ' + (i + 1), style:'color:var(--ink2)', onclick:() => del(i)}, '✕'))));
+  const inf = (k, label, ph) => fld(label, h('input', {class:'in', value:st.info[k] || '', placeholder:ph || '', 'aria-label':label, oninput:e => { st.info[k] = e.target.value; }}));
+  const save = h('button', {class:'btn grow', 'aria-label':'儲存維護表設定', onclick:async () => {
+    const names = st.items.map(x => x.n.trim()); if (names.some(n => !n)) return toast('項目名稱不能空白'); if (new Set(names).size !== names.length) return toast('有重複的項目名稱'); if (names.includes('其它')) return toast('「其它」是固定的最後一欄，不用另外建立');
+    const keep = new Set(st.items.map(x => x.k)); for (const x of mtItemsOf(S.vehicles[vid] || {})) if (!keep.has(x.k) && used(x.k)) return toast('「' + x.n + '」這一欄已經有 ' + used(x.k) + ' 筆紀錄，不能刪除（可以改名）');
+    const items = st.items.map(x => ({k:x.k, n:x.n.trim(), km:Math.max(Number(x.km) || 0, 0)})), info = Object.fromEntries(Object.entries(st.info).map(([k, t]) => [k, String(t || '').trim()]));
+    const ok = await run(async () => { await S.db.doc('vehicles/' + vid).update({mtItems:items, mtInfo:info}); return true; });
+    if (ok){ toast('已儲存'); sh.forceClose(); }
+  }}, '儲存');
+  put(sh.bodyEl, h('div', {class:'sec-h'}, h('h2', {text:'車輛資料（選填，顯示在維護表上方）'})), inf('spec', '車型規格', '例：2021款 1.5L 2WD 5MT 帆布篷高217cm'), inf('vin', '車身編號'), inf('reg', '重新掛牌', '例：111.11.17'), inf('warranty', '保固', '例：原廠保固3年10萬公里'), h('div', {class:'f2'}, inf('fuelTax', '每年燃料稅'), inf('licTax', '牌照稅')),
+    h('div', {class:'sec-h'}, h('h2', {text:'保養項目與週期（km）'})), h('small', {class:'hint', style:'display:block;margin:-4px 0 8px', text:'每一項寫週期（多少公里保養一次），維護表最下面就會算出下次保養里程；週期空白＝不提醒。「其它」固定在最後。已經有紀錄的項目不能刪除，可以改名。'}), listBox,
+    h('div', {class:'btns'}, h('button', {class:'btn ghost sm', type:'button', 'aria-label':'新增項目', onclick:() => { st.items.push({k:'x' + Date.now().toString(36) + st.items.length, n:'', km:0}); paint(); }}, icon('plus'), '新增項目'),
+      h('button', {class:'btn ghost sm', type:'button', 'aria-label':'恢復預設項目', onclick:() => { st.items = MT_DEF.map(x => ({...x})); paint(); }}, '恢復預設項目')));
+  sh.footEl.append(save); paint();
+}
+function openMaintForm(vid, ex, opts){
+  const tbl = !!(opts && opts.table) || !!(ex && ex.cells), mcols = tbl ? mtCols(S.vehicles[vid] || {}) : [];   // -fm：維護表模式（勾選項目）
   const st = ex ? {...ex} : {vehicleId:vid, date:today(), item:'', cost:'', vendor:'', odo:'', nextDate:'', nextOdo:'', note:''};
   if (ex){ st.cost = ex.cost || ''; st.odo = ex.odo || ''; st.nextOdo = ex.nextOdo || ''; st.vendor = ex.vendor || ''; st.note = ex.note || ''; st.nextDate = ex.nextDate || ''; }
+  st.cells = tbl ? (ex ? (ex.cells && typeof ex.cells === 'object' ? mtCellsOf(ex, mcols) : mtCellsOf(ex, mcols)) : {}) : {};
   /* -ey：由零用金支付（同步記一筆零用金支出）。新增預設勾選；以前的紀錄沒有這個標記，不會自己跑進帳簿，要記就打開來勾 */
   st.fromCash = ex ? !!ex.fromCash : see('cash'); st.fund = ex && ex.fromCash ? cashFundOf(ex.fund) : cashAutoFund(); st.catId = ex && ex.catId && cashCatOf(ex.catId) ? ex.catId : '';
-  const sh = sheet({title:ex ? '編輯保養紀錄' : '新增保養紀錄'});
+  const sh = sheet({title:tbl ? (ex ? '編輯維護紀錄' : '新增維護紀錄') : ex ? '編輯保養紀錄' : '新增保養紀錄'});
   const itemIn = h('input', {class:'in', value:st.item, placeholder:'例如：引擎機油＋濾芯', oninput:e => { st.item = e.target.value; }});
   const presets = h('div', {class:'chips', style:'padding-top:0'}, MAINT_PRESET.map(t => h('button', {class:'chip', onclick:() => { itemIn.value = t === '其他' ? '' : t; st.item = itemIn.value; itemIn.focus(); }}, t)));
+  /* -fm：維護表模式：勾選這次做了哪些保養項目，每項可以寫內容（例：機油4瓶$350x4、油芯$150） */
+  const cellsBox = h('div', {'aria-label':'保養項目勾選'});
+  const paintCells = () => setKids(cellsBox, h('div', {class:'f'}, h('label', {text:'這次做了哪些保養項目（勾選，可以寫內容）'})),
+    ...mcols.map(c => { const on = c.k in st.cells;
+      return h('div', {'aria-label':'項目 ' + c.n, style:'margin:0 0 8px;padding:6px 8px;border:1px solid var(--line);border-radius:10px'},
+        h('label', {class:'check', style:'margin:0'}, h('input', {type:'checkbox', checked:on, 'aria-label':'勾選 ' + c.n, onchange:e => { if (e.target.checked) st.cells[c.k] = st.cells[c.k] || ''; else delete st.cells[c.k]; paintCells(); }}), c.n + (c.km ? '　' + mtKmTxt(c.km) : '')),
+        on ? h('input', {class:'in', style:'margin-top:6px', value:st.cells[c.k] || '', placeholder:'內容（選填）：例 機油4瓶$350x4、油芯$150', 'aria-label':'內容 ' + c.n, oninput:e => { st.cells[c.k] = e.target.value; }}) : null); }));
   const cashInput = h('input', {type:'checkbox', checked:st.fromCash, 'aria-label':'由零用金支付', onchange:e => { st.fromCash = e.target.checked; paintPay(); }});
   const payRow = h('label', {class:'check'}, cashInput, '由零用金支付（同步記入零用金帳簿的支出）');
   const fundBox = h('div', {class:'chips', style:'padding-top:0', 'aria-label':'從哪一個零用金支付'}), fundRow = h('div', {class:'f'}, h('label', {text:'從哪一個零用金支付'}), fundBox);
@@ -6008,10 +6128,13 @@ function openMaintForm(vid, ex){
   let saving = false;
   const btn = h('button', {class:'btn grow', onclick:async () => {
     if (saving) return;
-    const item = st.item.trim(); if (!item) return toast('請輸入保養項目');
+    let item = st.item.trim(), cells = null;
+    if (tbl){ const ks = Object.keys(st.cells); if (!ks.length) return toast('請至少勾選一個保養項目'); if (!(toNum(st.odo) > 0)) return toast('請填保養時的里程（維護表依里程排列，也用來算下次保養）');
+      cells = Object.fromEntries(ks.map(k => [k, String(st.cells[k] || '').trim()])); item = mcols.filter(c => c.k in cells).map(c => mtPlain(c.n)).join('、'); }
+    else if (!item) return toast('請輸入保養項目');
     const cost = mInt(toNum(st.cost));
     const data = {vehicleId:vid, date:st.date, item, cost, vendor:st.vendor.trim(), odo:st.odo ? Math.round(toNum(st.odo)) : null,
-      nextDate:st.nextDate || '', nextOdo:st.nextOdo ? Math.round(toNum(st.nextOdo)) : null, note:st.note.trim()};
+      nextDate:st.nextDate || '', nextOdo:st.nextOdo ? Math.round(toNum(st.nextOdo)) : null, note:st.note.trim(), ...(cells ? {cells} : {})};
     /* 零用金：沒有零用金權限的人不動這部分（修改別人記進零用金的紀錄，不會把標記清掉） */
     const pay = st.fromCash && cost > 0, cashData = see('cash') ? {fromCash:pay, fund:pay ? cashFundOf(st.fund) : null, catId:pay && st.catId ? st.catId : null} : (ex ? {} : {fromCash:false});
     saving = true; btn.disabled = true;
@@ -6024,19 +6147,20 @@ function openMaintForm(vid, ex){
     if (ok){ toast(cashData.fromCash ? '已儲存，並記入零用金支出 ' + money(cost) : '已儲存'); sh.forceClose(); }
   }}, '儲存');
   put(sh.bodyEl,
-    fld('保養項目', itemIn), presets,
+    tbl ? null : fld('保養項目', itemIn), tbl ? null : presets,
     h('div', {class:'f2'}, fld('日期', h('input', {class:'in', type:'date', value:st.date, onchange:e => { st.date = e.target.value || today(); paintHint(); }})), fld('費用', h('input', {class:'in', type:'text', inputmode:'decimal', value:st.cost, placeholder:'0', 'aria-label':'保養費用', oninput:e => { st.cost = e.target.value; paintHint(); }}))),
     payRow, fundRow, catRow, payHint, roNote,
-    h('div', {class:'f2'}, fld('保養廠（選填）', h('input', {class:'in', value:st.vendor, oninput:e => { st.vendor = e.target.value; paintHint(); }})), fld('當時里程（選填）', h('input', {class:'in', type:'text', inputmode:'decimal', value:st.odo, oninput:e => { st.odo = e.target.value; }}))),
-    h('div', {class:'sec-h'}, h('h2', {text:'下次提醒（選填）'})),
-    h('div', {class:'f2'}, fld('下次日期', h('input', {class:'in', type:'date', value:st.nextDate, onchange:e => { st.nextDate = e.target.value; }})), fld('下次里程', h('input', {class:'in', type:'text', inputmode:'decimal', value:st.nextOdo, oninput:e => { st.nextOdo = e.target.value; }}))),
+    h('div', {class:'f2'}, fld('保養廠（選填）', h('input', {class:'in', value:st.vendor, oninput:e => { st.vendor = e.target.value; paintHint(); }})), fld(tbl ? '里程（km，必填）' : '當時里程（選填）', h('input', {class:'in', type:'text', inputmode:'decimal', 'aria-label':'保養里程', value:st.odo, oninput:e => { st.odo = e.target.value; }}))),
+    tbl ? cellsBox : null,
+    tbl ? null : h('div', {class:'sec-h'}, h('h2', {text:'下次提醒（選填）'})),
+    tbl ? null : h('div', {class:'f2'}, fld('下次日期', h('input', {class:'in', type:'date', value:st.nextDate, onchange:e => { st.nextDate = e.target.value; }})), fld('下次里程', h('input', {class:'in', type:'text', inputmode:'decimal', value:st.nextOdo, oninput:e => { st.nextOdo = e.target.value; }}))),
     fld('備註', h('input', {class:'in', value:st.note, oninput:e => { st.note = e.target.value; }})),
     ex ? h('button', {class:'btn plain', onclick:async () => {
       if (!await dialog({title:'刪除這筆保養紀錄？', msg:ex.fromCash && ex.cost > 0 ? '零用金帳簿裡這筆保養費支出（' + money(ex.cost) + '，' + ex.date + '）也會一起移除。' : '', ok:'刪除', danger:true})) return;
       const ok = await run(async () => { await S.db.doc('maint/' + ex.id).delete(); return true; });
       if (ok){ toast('已刪除'); sh.forceClose(); }
     }}, '刪除') : null);
-  sh.footEl.append(btn); paintPay();
+  sh.footEl.append(btn); paintPay(); if (tbl) paintCells();
 }
 
 function fuelRow(f, showVeh){
@@ -6062,7 +6186,7 @@ function openVehicle(id){
         st.totTopup ? kv('累計儲值', money(st.totTopup)) : null, (x => x ? kv('累計保養費', money(x)) : null)(r2(maints.reduce((a, m) => a + (Number(m.cost) || 0), 0))), st.totKm ? kv('累計行駛（依加油區間估算）', num(st.totKm) + ' km') : null),
       st.legs.length ? [h('div', {class:'sec-h'}, h('h2', {text:'近期油耗'})),
         h('div', {class:'panel'}, st.legs.map(l => h('div', {class:'row'}, h('span', {text:l.date}), h('b', {text:l.kml.toFixed(1) + ' km/L'}))))] : null,
-      h('div', {class:'sec-h'}, h('h2', {text:'保養紀錄'}), can('vehicle') ? h('button', {class:'btn ghost sm', onclick:() => openMaintForm(id)}, icon('plus'), '新增') : null),
+      h('div', {class:'sec-h'}, h('h2', {text:'保養紀錄'}), h('div', {class:'btns'}, h('button', {class:'btn ghost sm', 'aria-label':'維護表', onclick:() => openMaintTable(id)}, '維護表'), can('vehicle') ? h('button', {class:'btn ghost sm', onclick:() => openMaintForm(id)}, icon('plus'), '新增') : null)),
       maints.length ? h('div', {class:'panel'}, maints.map(m => { const d = maintDue(m); return h('button', {class:'row', onclick:() => openMaintForm(id, m)},
         h('span', null, h('b', {text:m.item}), h('br'), h('small', {text:m.date + (m.cost ? '　' + money(m.cost) : '') + (m.vendor ? '　' + m.vendor : '') + (m.fromCash && m.cost ? '　' + cashFundName(m.fund) + '・' + cashCatName(maintCatOfLog(m)) : '')})),
         d ? h('small', {class:d.overdue ? 'overdue' : 'soon', text:d.text}) : null); }))
@@ -15880,7 +16004,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fl';
+const APP_VERSION = '2026.10.11-fm';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -18188,7 +18312,7 @@ function openExport(ds0){
   const st = {fmt:'xlsx', landscape:ds.landscape === undefined ? true : !!ds.landscape, fs:22, inc:{}};
   const sh = sheet({title:'匯出查詢結果'});
   const opts = h('div');
-  const chips = h('div', {class:'chips', style:'padding-top:0'}, [['xlsx', 'Excel（.xlsx）'], ['pdf', 'PDF'], ['csv', 'CSV']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.fmt === k, onclick:e => { st.fmt = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); paintOpts(); }}, t)));
+  const chips = h('div', {class:'chips', style:'padding-top:0'}, [['xlsx', 'Excel（.xlsx）'], ['pdf', 'PDF'], ['csv', 'CSV']].filter(([k]) => !(ds0.noPdf && k === 'pdf')).map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.fmt === k, onclick:e => { st.fmt = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); paintOpts(); }}, t)));
   const paintOpts = () => setKids(opts, st.fmt === 'pdf' ? h('div', null,
     h('div', {class:'f'}, h('label', {text:'紙張方向（A4）'}), h('div', {class:'chips', style:'padding-top:0'}, [[true, '橫式'], [false, '直式']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.landscape === k, onclick:e => { st.landscape = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); }}, t)))),
     h('div', {class:'f'}, h('label', {text:'字級'}), h('div', {class:'chips', style:'padding-top:0'}, [[18, '小'], [22, '中'], [27, '大']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.fs === k, onclick:e => { st.fs = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); }}, t)))),
@@ -18213,7 +18337,7 @@ function openExport(ds0){
     } catch (e) { console.error(e); toast('產生檔案失敗：' + ((e && e.message) || e)); }
     btn.disabled = false; btn.textContent = old;
   }}, '匯出');
-  put(sh.bodyEl, fmtBox, headBox, h('div', {class:'f'}, h('label', {text:'檔案格式'}), chips), optBox, opts);
+  put(sh.bodyEl, fmtBox, headBox, h('div', {class:'f'}, h('label', {text:'檔案格式'}), chips), ds0.noPdf ? h('p', {class:'hint', 'aria-label':'不提供PDF說明', text:'這張表的欄位很多，PDF 會把文字截斷，所以沒有 PDF；要紙本請回到維護表畫面按「列印」（A4 橫式、文字自動換行）。'}) : null, optBox, opts);
   sh.footEl.append(btn);
 }
 const exportBtn = getDs => see('export') ? h('button', {class:'btn ghost sm', onclick:() => openExport(getDs())}, icon('down'), '匯出') : null;
