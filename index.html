@@ -3318,6 +3318,8 @@ try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {s
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {scanFixForTest:SCANFIX, noTruckForTest:m => noTruckMethod(m)}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashCheckForTest:{ledgerCashCheck:U => ledgerCashCheck(U), dsLedgerCashCheck:U => dsLedgerCashCheck(U), payTermShort:p => payTermShort(p), dsLedgerQuery:(t, U) => dsLedgerQuery(t, U), openLedgerQuery:t => openLedgerQuery(t), openExport:d => openExport(d)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {labelFitForTest:{labelNameFit:(...x) => labelNameFit(...x), labelWrapLines:(...x) => labelWrapLines(...x), labelFitOn:c => labelFitOn(c), labelHTML:(...x) => labelHTML(...x), loadLabelPrefs:() => loadLabelPrefs(), openLabelPrint:x => openLabelPrint(x)}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {pickDriversForTest:{pickDriversOf:(...x) => pickDriversOf(...x), pickTripDrivers:() => pickTripDrivers(), assignedMap:() => assignedMap()}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {prodShelfForTest:{dsProductShelf:() => dsProductShelf(), dsProductMaster:() => dsProductMaster(), openExport:x => openExport(x), openImport:() => openImport(), xlsxBuild:x => xlsxBuild(x), dsToCsv:x => dsToCsv(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {freqForTest:{freqSkuList:() => freqSkuList(), freqOnly:p => freqOnly(p), freqParse:x => freqParse(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {rtWhForTest:{rtWhOf:r => rtWhOf(r), rtStockWh:r => rtStockWh(r), rtWhFromSale:o => rtWhFromSale(o)}}); } catch (_) {}
 const NOTE_BASIS = {due:['到期日', n => n.dueDate], issue:['收（開）票日', n => n.issueDate], deposit:['託收日', n => n.depositDate || ''], cash:['兌現日', n => n.cashDate || '']};
@@ -11993,13 +11995,21 @@ function pickPhotos(it, repaint){
   };
   return h('div', {'aria-label':'揀貨照片', style:'display:flex;gap:10px;margin-bottom:10px'}, col('pack', '包裝'), col('photo', '產品'));
 }
+/* -fk：揀貨輔助的「送貨員」＝單據上指定的送貨員，加上出車排程指定的外務人員（單據有排進車趟 → 那一趟的外務人員也算；那一趟沒指定的，用車輛的預設駕駛）。
+   單據對應客戶訂單排的車（銷貨單由訂單轉來）也算。 */
+function pickDriversOf(o, map){
+  const set = new Set(), d = String(o.driver || '').trim(); if (d) set.add(d);
+  for (const id of [o.id, ...saleCoIds(o)]){ const t = map[id]; if (t){ const n = tripDriver(t); if (n) set.add(n); } }
+  return set;
+}
+const pickTripDrivers = () => { const set = new Set(); for (const t of Object.values(S.trips || {})) if ((t.stops || []).length){ const n = tripDriver(t); if (n) set.add(n); } return set; };
 function openPicking(pre){
   if (!fxGate('picking')) return;
   if (!can('stock') && !can('sale') && !S.isAdmin) return toast('你的角色沒有這項操作的權限');
   const cfg = loadPV(); let drv = ''; try { drv = (pre && pre.driver) || localStorage.getItem('pickDriver') || ''; } catch (_) {}
   const U = {day:(pre && pre.day) || today(), drv, only:true, prog:{}, sel:new Set(), pickable:[]};
-  liveSheet({title:'揀貨輔助'}, ['orders', 'partners', 'products'], sh => {
-    const names = [...driverHistory()].sort((a, b) => a.localeCompare(b, 'zh-TW')), listBox = h('div'), vb = voiceBar(cfg, {});
+  liveSheet({title:'揀貨輔助'}, ['orders', 'partners', 'products', 'trips'], sh => {
+    const names = [...new Set([...driverHistory(), ...pickTripDrivers()])].sort((a, b) => a.localeCompare(b, 'zh-TW')), listBox = h('div'), vb = voiceBar(cfg, {});
     /* 掃描銷貨單上的 QR Code（內容是單號）：直接帶出這張單的商品，不用先選送貨員 */
     const fine = () => { try { return !!(window.matchMedia && window.matchMedia('(pointer:fine)').matches); } catch (_) { return false; } };
     const findSlip = code => { const c = String(code || '').trim().toLowerCase(); return c ? Object.values(S.orders).find(x => String(x.no || '').toLowerCase() === c) || null : null; };
@@ -12015,7 +12025,8 @@ function openPicking(pre){
       setTimeout(() => openPickOrder(x.id, {queue:[], onClose:() => { loadProg(); if (fine()) setTimeout(slipScan.focus, 80); }}), 60);
       return {ok:true, msg:'✓ ' + x.no + '　' + (pt0.shortName || pt0.name || '散客') + '，開啟揀貨'};
     }});
-    const rowsOf = () => Object.values(S.orders).filter(o => o.type === 'sale' && o.status !== 'void' && String(o.date || '') === U.day && (U.drv === '__all' ? true : U.drv === '__none' ? !o.driver : o.driver === U.drv)).sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.no).localeCompare(String(b.no)));
+    const rowsOf = () => { const map = assignedMap(); return Object.values(S.orders).filter(o => o.type === 'sale' && o.status !== 'void' && String(o.date || '') === U.day && (U.drv === '__all' ? true : U.drv === '__none' ? !pickDriversOf(o, map).size : pickDriversOf(o, map).has(U.drv))).sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.no).localeCompare(String(b.no))); };
+    const viaTrip = o => !!U.drv && U.drv.charAt(0) !== '_' && String(o.driver || '').trim() !== U.drv;   // 單據上沒寫他、是出車排程排給他的
     const stat = o => { const its = pickItems(o), pk = U.prog[o.id], n = pk ? its.filter(i => pickHandled(pk, i.pid)).length : 0; return {total:its.length, n, qty:r3(its.reduce((a, i) => a + i.qty, 0)), done:!!(pk && pk.done), started:n > 0, skipN:pk ? its.filter(i => pk.items && pk.items[i.pid] && pk.items[i.pid].skip).length : 0, lackN:its.filter(i => !(pk && pickHandled(pk, i.pid)) && stockAt(i.pid, orderWh(o)) < 0).length}; };
     /* -eg：勾選單據 → 合併揀貨 */
     const barBox = h('div', {style:'position:sticky;top:0;z-index:2'});
@@ -12036,14 +12047,14 @@ function openPicking(pre){
       setKids(listBox, h('div', {class:'panel ledger', style:'margin-bottom:10px'}, h('div', {class:'row'}, h('span', {text:'要送的銷貨單'}), h('b', {text:all.length + ' 張'})), h('div', {class:'row'}, h('span', {text:'已完成揀貨'}), h('span', {text:all.filter(o => stat(o).done).length + ' 張'}))),
         rows.length ? h('div', {class:'panel'}, rows.map((o, i) => { const st = stat(o), pt = S.partners[o.partnerId] || {};
           const rowBtn = h('button', {class:'row', 'aria-label':'揀貨 ' + o.no, style:'align-items:flex-start;flex:1;min-width:0', onclick:() => openPickOrder(o.id, {queue:rows.map(x => x.id), onClose:() => loadProg()})},
-            h('span', {style:'min-width:0;text-align:left'}, h('b', null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + (pt.shortName || pt.name || '散客') + (o.store ? '（' + o.store + '）' : '')), h('br'), h('small', {text:shipLine(o) || '（沒有送貨地址）'}), h('br'), h('small', {text:st.total + ' 項・共 ' + num(st.qty) + ' 件' + (o.driver ? '' : '　未指定送貨員') + (st.lackN ? '　⚠ 庫存不足 ' + st.lackN + ' 項' : '') + (st.skipN ? '　⚠ 略過掃描 ' + st.skipN + ' 項' : '')})),
+            h('span', {style:'min-width:0;text-align:left'}, h('b', null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, viaTrip(o) ? h('span', {class:'tag adj', style:'font-size:12px;margin-left:6px', 'aria-label':'出車排程指定', text:'出車排程'}) : null, '　' + (pt.shortName || pt.name || '散客') + (o.store ? '（' + o.store + '）' : '')), h('br'), h('small', {text:shipLine(o) || '（沒有送貨地址）'}), h('br'), h('small', {text:st.total + ' 項・共 ' + num(st.qty) + ' 件' + (o.driver ? '' : '　未指定送貨員') + (st.lackN ? '　⚠ 庫存不足 ' + st.lackN + ' 項' : '') + (st.skipN ? '　⚠ 略過掃描 ' + st.skipN + ' 項' : '')})),
             h('span', {class:'right'}, h('span', {class:'pd-m ' + (st.done ? 'cash' : st.started ? 'note' : 'other'), text:st.done ? '已完成' : st.started ? '揀貨中 ' + st.n + '/' + st.total : '未開始'}))); return pickRow(o, st, i, rowBtn); })) : h('div', {class:'panel empty', text:all.length ? '這位送貨員的單據都揀完了' : '這一天（單據日期）這位送貨員沒有銷貨單'}));
     };
     const loadProg = () => { const ids = rowsOf().map(o => o.id); Promise.all(ids.map(id => readPick(id).then(pk => { U.prog[id] = pk; }))).then(() => fill()); };
     const dIn = h('input', {class:'in', type:'date', value:U.day, 'aria-label':'揀貨日期', onchange:e => { U.day = e.target.value || U.day; fill(); loadProg(); }});
     const sel = h('select', {class:'in', 'aria-label':'送貨員', onchange:e => { U.drv = e.target.value; try { localStorage.setItem('pickDriver', U.drv); } catch (_) {} fill(); loadProg(); }}, h('option', {value:'', text:'請選擇送貨員'}), ...names.map(n => h('option', {value:n, text:n})), h('option', {value:'__none', text:'還沒指定送貨員的單據'}), h('option', {value:'__all', text:'全部送貨員'}));
     sel.value = U.drv;
-    const body = h('div', null, h('p', {class:'note', text:'選擇日期（單據上的日期）和送貨員，系統帶出那一天、由他送的銷貨單。點一張單據，依架位順序揀貨，可以用語音提示。想一次揀好幾張：勾選單據，按「合併揀貨」，選要揀的區，就會依架位編號順序一起揀。'}),
+    const body = h('div', null, h('p', {class:'note', text:'選擇日期（單據上的日期）和送貨員，系統帶出那一天、由他送的銷貨單（單據上指定他送，或出車排程把這張單排給他當外務人員）。點一張單據，依架位順序揀貨，可以用語音提示。想一次揀好幾張：勾選單據，按「合併揀貨」，選要揀的區，就會依架位編號順序一起揀。'}),
       h('div', {class:'panel pad', style:'margin-bottom:10px'}, h('b', {text:'直接掃描銷貨單'}), h('small', {class:'hint', style:'display:block'}, '用相機或掃碼槍掃單據上的 QR Code，就直接帶出這張單的商品，不用先選送貨員。'), slipScan.el),
       h('div', {class:'chips', style:'padding-top:0'}, [['今天', 0], ['明天', 1], ['昨天', -1]].map(([t, n]) => h('button', {class:'chip', onclick:() => { U.day = addDays(today(), n); dIn.value = U.day; fill(); loadProg(); }}, t))),
       h('div', {class:'f2'}, fld('單據日期', dIn), fld('送貨員', sel)), vb.el,
@@ -15869,7 +15880,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fj';
+const APP_VERSION = '2026.10.11-fl';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -18587,11 +18598,17 @@ function planImport(text, mode, override, opt){
   const nBc = items.filter(it => it.bcSet).length, nBcDel = items.filter(it => it.bcSet && it.action === 'update' && it.data.barcode === '').length;
   return {items, skipped, issues, nNew, nUp, nSame, nWarn, nWh, nBc, nBcDel, nBcBlank, bcBlank, hasBc:idx.barcode >= 0, whCols:Object.keys(whIdx), cols, unknown, blocked};
 }
+/* -fl：產品架位表＝產品編號、產品名稱、架位資訊（只列啟用中的產品，依產品編號排序）。架位資訊＝主要架位（另有其他架位）；有多個倉庫時每個倉庫各列一段，和商品清單上看到的一樣 */
+const dsProductShelf = () => {
+  const list = activeProducts().sort(cmpSku), rows = list.map(p => [p.sku || '', p.name || '', shelfText(p)]), noShelf = rows.filter(r => !r[2]).length;
+  return {title:'產品架位表', fmtName:'產品架位表', sub:'共 ' + list.length + ' 項（啟用中的產品）　' + today() + (noShelf ? '　其中 ' + noShelf + ' 項還沒有設定架位' : ''), filename:'產品架位表', landscape:false,
+    sections:[{name:'產品架位表', cols:[{...XC('產品編號', 'text', 16), code:1}, XC('產品名稱', 'text', 34), XC('架位資訊', 'text', 36)], rows}]};
+};
 const dsProductMaster = () => {
   const list = Object.values(S.products).sort(cmpSku), sup = id => (S.partners[id] || {}).name || '', whs = multiWh() ? whActive() : [];
   const cols = [{...XC('料號', 'text', 14), code:1}, {...XC('條碼', 'text', 16), code:1}, XC('品名', 'text', 30), XC('分類', 'text', 12), XC('單位', 'text', 7), XC('每箱入數', 'number', 10), XC('進價', 'money', 11), XC('售價', 'money', 11), XC('安全庫存', 'number', 10), ...whs.map(w => XC('安全庫存（' + w.name + '）', 'number', 12)), XC('架位', 'text', 10), XC('標籤規格', 'text', 16), XC('產品規格尺寸（公分）', 'text', 20), XC('包裝尺寸（公分）', 'text', 20), XC('系列', 'text', 14), XC('供應商', 'text', 18), XC('最小採購量', 'number', 11), XC('進貨批量', 'number', 10), XC('材積（才）', 'number', 10), XC('採購來源', 'text', 10), XC('狀態', 'text', 8), XC('備註', 'text', 24), XC('目前庫存（參考）', 'number', 14)];
   const rows = list.map(p => [p.sku || '', p.barcode || '', p.name || '', p.category || '', p.unit || '', cartonOf(p) || null, Number(p.cost) || 0, Number(p.price) || 0, Number(p.safety) || 0, ...whs.map(w => whRuleOf(p, w.id).safety), p.shelf || '', p.labelSpec || '', dimCell(p.specL, p.specW, p.specH), dimCell(p.dimL, p.dimW, p.dimH), p.family || '', sup(p.supplierId), Number(p.moq) || 0, Number(p.lot) || 0, Number(p.volume) || 0, p.procSrc === 'make' ? '自行生產' : '國內採購', p.active === false ? '停用' : '啟用', p.note || '', stockOf(p.id)]);
-  return {title:'產品基本資料', sub:'共 ' + list.length + ' 項　' + today() + '　欄位和匯入相同：修改後直接匯入這個 Excel 檔（或存成 CSV 再匯入），就會依料號更新' + (whs.length ? '。「安全庫存（倉庫名稱）」是那個倉庫現在實際使用的數字：改了數字就是幫那個倉庫單獨設定，沒改的不會動，要改回沿用全公司的安全庫存請寫「沿用」' : ''), filename:'產品基本資料_' + today(), sections:[{name:'產品基本資料', cols, rows}]};
+  return {title:'產品基本資料', sub:'共 ' + list.length + ' 項　' + today() + '　欄位和匯入相同：修改後直接匯入這個 Excel 檔（或存成 CSV 再匯入），就會依料號更新' + (whs.length ? '。「安全庫存（倉庫名稱）」是那個倉庫現在實際使用的數字：改了數字就是幫那個倉庫單獨設定，沒改的不會動，要改回沿用全公司的安全庫存請寫「沿用」' : ''), filename:'產品基本資料_' + today(), fmtName:'完整產品基本資料（可再匯入）', alts:[{name:'產品架位表（產品編號、名稱、架位）', ds:dsProductShelf()}], sections:[{name:'產品基本資料', cols, rows}]};
 };
 /* ================= 資料匯入匯出（客戶、供應商、產品基本資料集中在一頁） ================= */
 function openDataHub(){
