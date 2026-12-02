@@ -12102,15 +12102,25 @@ function makeListener(onCmd){
 }
 function voiceBar(cfg, o){
   const box = h('div', {class:'panel pad', style:'margin-bottom:10px'});
+  /* -fu：設定可以展開／收起；沒選過時，手機（觸控）收起、電腦展開；選了就記在這台裝置（存在語音設定裡的 open） */
+  const isOpen = () => { if (typeof cfg.open === 'boolean') return cfg.open; try { return !!(window.matchMedia && window.matchMedia('(pointer:fine)').matches); } catch (_) { return false; } };
   const paint = () => {
     if (!ttsOK()){ setKids(box, h('small', {class:'hint', text:'這個瀏覽器不支援語音提示（可以改用 Chrome、Edge 或 Safari 新版本）。'})); return; }
-    setKids(box, h('label', {class:'check', style:'margin:0'}, h('input', {type:'checkbox', checked:cfg.on, 'aria-label':'語音提示', onchange:e => { cfg.on = e.target.checked; savePV(cfg); if (!cfg.on) stopSpeak(); paint(); if (o.onChange) o.onChange('on'); }}), '語音提示（念出架位、品名和數量）'),
-      cfg.on ? h('div', null,
+    const open = !!cfg.on && isOpen();
+    const sum = (cfg.mode === 'short' ? '只念架位＋數量' : '架位＋品名＋數量') + '・語速' + (({0.8:'慢', 1:'正常', 1.25:'快', 1.5:'很快'})[Number(cfg.rate)] || '正常') + (cfg.auto ? '・自動念下一項' : '') + (srCls() && cfg.cmd ? '・語音指令' : '');
+    setKids(box,
+      h('div', {style:'display:flex;align-items:center;gap:8px'},
+        h('label', {class:'check', style:'margin:0;flex:1 1 auto;min-width:0'}, h('input', {type:'checkbox', checked:cfg.on, 'aria-label':'語音提示', onchange:e => { cfg.on = e.target.checked; savePV(cfg); if (!cfg.on) stopSpeak(); paint(); if (o.onChange) o.onChange('on'); }}), '語音提示'),
+        cfg.on && o.repeat ? h('button', {class:'btn ghost sm', 'aria-label':'重念', onclick:() => o.repeat()}, '重念這一項') : null,
+        cfg.on ? h('button', {class:'btn ghost sm', 'aria-label':'語音設定', 'aria-expanded':String(open), onclick:() => { cfg.open = !open; savePV(cfg); paint(); }}, open ? '收起設定 ▴' : '設定 ▾') : null),
+      open ? null : h('small', {class:'hint', 'aria-label':'語音設定摘要', style:'display:block;margin-top:2px', text:cfg.on ? sum : '打開後會念出架位、品名和數量'}),
+      open ? h('div', {'aria-label':'語音設定內容'},
+        h('small', {class:'hint', style:'display:block;margin-top:2px', text:'念出架位、品名和數量'}),
         h('div', {class:'chips', style:'padding:6px 0 0'}, [['full', '架位＋品名＋數量'], ['short', '只念架位＋數量']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':cfg.mode === k, 'aria-label':'語音內容 ' + k, onclick:() => { cfg.mode = k; savePV(cfg); paint(); }}, t))),
         h('div', {class:'chips', style:'padding:6px 0 0'}, [[0.8, '慢'], [1, '正常'], [1.25, '快'], [1.5, '很快']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':Number(cfg.rate) === k, 'aria-label':'語速 ' + t, onclick:() => { cfg.rate = k; savePV(cfg); paint(); }}, t))),
         h('label', {class:'check'}, h('input', {type:'checkbox', checked:cfg.auto, 'aria-label':'自動念下一項', onchange:e => { cfg.auto = e.target.checked; savePV(cfg); }}), '確認一項後，自動念下一項'),
         srCls() ? h('label', {class:'check'}, h('input', {type:'checkbox', checked:cfg.cmd, 'aria-label':'語音指令', onchange:e => { cfg.cmd = e.target.checked; savePV(cfg); if (o.onChange) o.onChange('cmd'); }}), '語音指令：說「到了」確認到達、「好了」確認、「重複」再念一次、「跳過」換下一項') : null,
-        h('div', {class:'btns', style:'margin-top:6px'}, o.repeat ? h('button', {class:'btn ghost sm', 'aria-label':'重念', onclick:() => o.repeat()}, '重念這一項') : null, h('button', {class:'btn ghost sm', 'aria-label':'測試語音', onclick:() => speakNow('語音測試，架位 A，03，二，礦泉水，三箱', cfg)}, '測試語音'))) : null);
+        h('div', {class:'btns', style:'margin-top:6px'}, h('button', {class:'btn ghost sm', 'aria-label':'測試語音', onclick:() => speakNow('語音測試，架位 A，03，二，礦泉水，三箱', cfg)}, '測試語音'))) : null);
   };
   paint(); return {el:box, repaint:paint};
 }
@@ -13818,7 +13828,8 @@ async function postDisassembly(F, n, wid, note){
 function scanControls(o){
   const msg = h('small', {class:'hint', style:'display:block;min-height:18px', 'aria-label':'掃描結果'}), inp = h('input', {class:'in', 'aria-label':o.aria || '掃描商品QR Code', 'data-enter':'own', placeholder:o.placeholder || '掃描 QR Code，或輸入商品編號後按 Enter', autocomplete:'off', style:'font-size:17px', onkeydown:e => { if (e.key === 'Enter'){ const v = e.target.value; e.target.value = ''; const r = o.onCode(v); show(r); } }});
   const show = r => { if (!r) return; msg.textContent = r.msg || ''; msg.className = r.ok ? 'ok' : 'warn'; msg.style.fontWeight = '700'; };
-  const el = h('div', {style:'margin-top:8px'}, inp, msg, h('div', {class:'btns', style:'margin-top:6px'}, h('button', {class:'btn ghost', type:'button', 'aria-label':'相機掃描', onclick:() => openCamera((c, close) => { const r = o.onCode(c, close); show(r); return r || {ok:false, msg:''}; })}, '相機掃描'), o.onSkip ? h('button', {class:'btn plain', type:'button', 'aria-label':o.skipAria || '略過掃描', onclick:o.onSkip}, '略過掃描') : null));
+  const rowSt = o.row ? 'flex:1 1 0;min-width:0;padding:0 2px;font-size:clamp(13px,3.9vw,15px)' : '';
+  const el = h('div', {style:'margin-top:8px'}, inp, msg, h('div', {class:'btns', style:'margin-top:6px' + (o.row ? ';flex-wrap:nowrap;gap:6px' : '')}, h('button', {class:'btn ghost', type:'button', 'aria-label':'相機掃描', style:rowSt, onclick:() => openCamera((c, close) => { const r = o.onCode(c, close); show(r); return r || {ok:false, msg:''}; })}, '相機掃描'), o.onSkip ? h('button', {class:'btn plain', type:'button', 'aria-label':o.skipAria || '略過掃描', style:rowSt, onclick:o.onSkip}, '略過掃描') : null, ...(o.extra || [])));
   return {el, inp, show, focus:() => { try { inp.focus(); } catch (_) {} }};
 }
 /* 「架位 A-01（也放在 B-03、C-02）」；沒有架位時寫 empty */
@@ -13933,7 +13944,10 @@ function openPickOrder(orderId, opts){
   const waysTxt = w => w.length ? '，可以' + shortJoin(w) + '補貨' : '';
   const speakCur = pre => { const c = cur(); if (!c) return; const hp = helpOf(c); speakNow((pre || '') + navSayCur(c) + (hp ? '。庫存不足' + waysTxt(hp.ways) : ''), cfg); };
   const vb = voiceBar(cfg, {repeat:() => speakCur(), onChange:k => { if (k === 'cmd' || k === 'on'){ if (cfg.on && cfg.cmd) lis.start(); else lis.stop(); } if (k === 'on' && cfg.on) speakCur(); }});
-  const scan = scanReqOn() ? scanControls({onCode:code => onScan(code), onSkip:() => { const c = cur(); if (c) skipScan(c); }}) : null;
+  const rowBtn = 'flex:1 1 0;min-width:0;padding:0 2px;font-size:clamp(13px,3.9vw,15px)';
+  const scan = scanReqOn() ? scanControls({row:true, onCode:code => onScan(code), onSkip:() => { const c = cur(); if (c) skipScan(c); }, extra:[
+    h('button', {class:'btn ghost', type:'button', 'aria-label':'數量不足', style:rowBtn, onclick:() => { const c = cur(); if (c) shortSheet(c); }}, '數量不足'),
+    h('button', {class:'btn ghost', type:'button', 'aria-label':'跳過這一項', style:rowBtn, onclick:() => { const c = cur(); if (c) skip(c); }}, '先揀別項')]}) : null;
   async function mark(it, qty, extra){
     if (B) return bMark(it, qty, extra);
     const q = r3(qty), nx = {...pk, items:{...pk.items, [it.pid]:{q, short:q < it.qty - 0.0004, t:Date.now(), ...(extra || {})}}, by:S.meId || null, byName:myName(), startedAt:pk.startedAt || Date.now()};
@@ -14152,7 +14166,7 @@ function openPickOrder(orderId, opts){
         workPrompt(c),
         disPrompt(c),
         scan ? h('div', {style:'margin-top:8px'}, h('small', {style:'display:block;font-weight:700', text:'請掃描這個商品的 QR Code 確認拿對了'}), scan.el) : null,
-        h('div', {class:'btns', style:'margin-top:10px'}, !scan ? h('button', {class:'btn grow', style:'min-height:56px;font-size:18px', 'aria-label':'揀好了', onclick:() => mark(c, c.qty)}, '揀好了') : null, h('button', {class:'btn ghost', 'aria-label':'數量不足', onclick:() => shortSheet(c)}, '數量不足'), h('button', {class:'btn ghost', 'aria-label':'跳過這一項', onclick:() => skip(c)}, '先揀別項'))) : h('div', {class:'note', style:'font-size:16px', text:(B ? '這幾區的商品都處理完了，按「完成揀貨」。' : '這張單據的商品都處理完了，按「完成揀貨」。')}),
+        scan ? null : h('div', {class:'btns', style:'margin-top:10px'}, h('button', {class:'btn grow', style:'min-height:56px;font-size:18px', 'aria-label':'揀好了', onclick:() => mark(c, c.qty)}, '揀好了'), h('button', {class:'btn ghost', 'aria-label':'數量不足', onclick:() => shortSheet(c)}, '數量不足'), h('button', {class:'btn ghost', 'aria-label':'跳過這一項', onclick:() => skip(c)}, '先揀別項'))) : h('div', {class:'note', style:'font-size:16px', text:(B ? '這幾區的商品都處理完了，按「完成揀貨」。' : '這張單據的商品都處理完了，按「完成揀貨」。')}),
       nextPanel(c, rt),
       h('div', {class:'sec-h'}, h('h2', {text:'整條路線'})), h('small', {class:'hint', style:'display:block;margin:0 0 6px', text:'全部商品，依架位排列。✓ 揀好了　➜ 現在這一項　↩ 先跳過，最後回來補'}),
       h('div', {class:'panel'}, rt.map((it, i) => { const d = pk.items && pk.items[it.pid], isCur = c && c.pid === it.pid, sIdx = st.findIndex(g => g.items.includes(it)), zoneHd = multiZone && (i === 0 || navZone(navShelf(rt[i - 1])) !== navZone(navShelf(it))) ? h('div', {'aria-label':'區域 ' + (navZone(navShelf(it)) || '無架位'), style:'padding:6px 12px;font-weight:800;background:var(--soft);color:var(--ink3)', text:navZone(navShelf(it)) ? navZone(navShelf(it)) + ' 區' : '沒有架位'}) : null;
@@ -16216,7 +16230,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-ft';
+const APP_VERSION = '2026.10.11-fu';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
