@@ -3319,8 +3319,8 @@ try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {s
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashCheckForTest:{ledgerCashCheck:U => ledgerCashCheck(U), dsLedgerCashCheck:U => dsLedgerCashCheck(U), payTermShort:p => payTermShort(p), dsLedgerQuery:(t, U) => dsLedgerQuery(t, U), openLedgerQuery:t => openLedgerQuery(t), openExport:d => openExport(d)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {labelFitForTest:{labelNameFit:(...x) => labelNameFit(...x), labelWrapLines:(...x) => labelWrapLines(...x), labelFitOn:c => labelFitOn(c), labelHTML:(...x) => labelHTML(...x), loadLabelPrefs:() => loadLabelPrefs(), openLabelPrint:x => openLabelPrint(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {pickDriversForTest:{pickDriversOf:(...x) => pickDriversOf(...x), pickTripDrivers:() => pickTripDrivers(), assignedMap:() => assignedMap()}}); } catch (_) {}
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {prodShelfForTest:{dsProductShelf:() => dsProductShelf(), dsProductMaster:() => dsProductMaster(), openExport:x => openExport(x), openImport:() => openImport(), xlsxBuild:x => xlsxBuild(x), dsToCsv:x => dsToCsv(x)}}); } catch (_) {}
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {maintTableForTest:{MT_DEF:() => MT_DEF, mtItemsOf:v => mtItemsOf(v), mtCols:v => mtCols(v), mtRows:v => mtRows(v), mtDue:v => mtDue(v), mtDueTxt:(...x) => mtDueTxt(...x), mtKmTxt:x => mtKmTxt(x), mtPrintHTML:(...x) => mtPrintHTML(...x), mtCellsOf:(...x) => mtCellsOf(...x), dsMaintTable:v => dsMaintTable(v), openMaintTable:x => openMaintTable(x), openMaintForm:(...x) => openMaintForm(...x), openMtSetup:x => openMtSetup(x), openVehicle:x => openVehicle(x)}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {prodShelfForTest:{dsProductShelf:w => dsProductShelf(w), dsProductShelfPick:() => dsProductShelfPick(), pdfPages:(d, o) => pdfPages(d, o), dsProductMaster:() => dsProductMaster(), openExport:x => openExport(x), openImport:() => openImport(), xlsxBuild:x => xlsxBuild(x), dsToCsv:x => dsToCsv(x)}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {maintTableForTest:{MT_DEF:() => MT_DEF, mtItemsOf:v => mtItemsOf(v), mtCols:v => mtCols(v), mtRows:v => mtRows(v), mtDue:v => mtDue(v), mtDueTxt:(...x) => mtDueTxt(...x), mtKmTxt:x => mtKmTxt(x), mtPrintHTML:(...x) => mtPrintHTML(...x), MT_HISTORY:() => MT_HISTORY, mtLoadHistory:(...x) => mtLoadHistory(...x), mtHistKey:v => mtHistKey(v), pVeh:() => pVeh(), mtCellsOf:(...x) => mtCellsOf(...x), dsMaintTable:v => dsMaintTable(v), openMaintTable:x => openMaintTable(x), openMaintForm:(...x) => openMaintForm(...x), openMtSetup:x => openMtSetup(x), openVehicle:x => openVehicle(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {freqForTest:{freqSkuList:() => freqSkuList(), freqOnly:p => freqOnly(p), freqParse:x => freqParse(x)}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {rtWhForTest:{rtWhOf:r => rtWhOf(r), rtStockWh:r => rtStockWh(r), rtWhFromSale:o => rtWhFromSale(o)}}); } catch (_) {}
 const NOTE_BASIS = {due:['到期日', n => n.dueDate], issue:['收（開）票日', n => n.issueDate], deposit:['託收日', n => n.depositDate || ''], cash:['兌現日', n => n.cashDate || '']};
@@ -6014,7 +6014,7 @@ function mtDue(v){
   return out;
 }
 const mtDueTxt = (c, d) => !(c.km > 0) ? '' : !d || d.st === 'none' ? '還沒有紀錄' : d.st === 'noodo' ? '上次沒寫里程' : num(d.due) + ' km\n' + (d.left < 0 ? '已超過 ' + num(-d.left) + ' km' : (d.st === 'soon' ? '快到了，剩 ' : '還有 ') + num(d.left) + ' km');
-const mtInfoLines = v => { const i = (v && v.mtInfo) || {}; return [['車型規格', i.spec], ['車身編號', i.vin], ['重新掛牌', i.reg], ['保固', i.warranty], ['每年燃料稅', i.fuelTax], ['牌照稅', i.licTax]].filter(x => String(x[1] || '').trim()); };
+const mtInfoLines = v => { const i = (v && v.mtInfo) || {}; return [['車型規格', i.spec], ['車身編號', i.vin], ['重新掛牌', i.reg], ['保固', i.warranty], ['每年燃料稅', i.fuelTax], ['牌照稅', i.licTax], ['備註', i.note]].filter(x => String(x[1] || '').trim()); };
 function dsMaintTable(v){
   const cols = mtCols(v), rows = mtRows(v), due = mtDue(v), cur = vehOdo(v.id), info = mtInfoLines(v).map(x => x[0] + '：' + x[1]).join('　');
   const cellTxt = (r, c) => c.k in r.cells ? (r.cells[c.k] || '✓') : '';
@@ -6027,12 +6027,18 @@ function dsMaintTable(v){
 function mtPrintHTML(v, standalone){
   const e = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
   const cols = mtCols(v), rows = mtRows(v), due = mtDue(v), cur = vehOdo(v.id), info = mtInfoLines(v).map(x => x[0] + '：' + x[1]).join('　');
+  /* -fo：各欄寬度依內容多寡分配（中文 2.7 mm、英數 1.45 mm 一個字；內容越多的欄越寬，取平方根，空的欄 12 mm），加起來放滿 A4 橫式剩下的 230 mm */
+  const est = t => [...String(t)].reduce((a, ch) => a + (ch.charCodeAt(0) > 255 ? 2.7 : 1.45), 0);
+  const tt = cols.map(c => rows.reduce((a, r) => a + est(String(c.k in r.cells ? r.cells[c.k] || '' : '').replace(/\n/g, ' ')), 0));
+  const solve = k => tt.reduce((a, T) => a + Math.max(12, k * Math.sqrt(T)), 0);
+  let lo = 0, hi = 100; for (let i = 0; i < 40; i++){ const mid = (lo + hi) / 2; if (solve(mid) > 230) hi = mid; else lo = mid; }
+  const colW = tt.map(T => Math.round(Math.max(12, lo * Math.sqrt(T)) * 10) / 10);
   const head = '<tr><th>里程／日期</th><th>保養地點</th><th>金額</th>' + cols.map(c => '<th>' + e(c.n) + (c.km ? '<br><small>' + e(mtKmTxt(c.km)) + '</small>' : '') + '</th>').join('') + '</tr>';
   const body = rows.map(r => '<tr><td><b>' + e(r.m.odo ? num(r.m.odo) + ' km' : '—') + '</b><br>' + e(r.m.date || '') + '</td><td>' + e(r.m.vendor || '') + '</td><td class="n">' + e(Number(r.m.cost) > 0 ? money(r.m.cost) : '') + '</td>' + cols.map(c => '<td>' + e(c.k in r.cells ? (r.cells[c.k] || '✓') : '') + '</td>').join('') + '</tr>').join('');
   const foot = '<tr class="f"><td><b>下次保養</b></td><td colspan="2">目前 ' + e(cur ? num(cur) + ' km' : '—') + '</td>' + cols.map(c => '<td>' + e(mtDueTxt(c, due[c.k])).replace(/\n/g, '<br>') + '</td>').join('') + '</tr>';
   return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>車輛維護表</title><style>@page{size:A4 landscape;margin:8mm}body{font:8pt "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#000}h1{font-size:13pt;margin:0 0 2px}p{margin:0 0 6px;font-size:8.5pt}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{border:1px solid #444;padding:2px 3px;vertical-align:top;overflow-wrap:anywhere;font-size:7.5pt}th{background:#eee}th small{font-weight:400}td.n{white-space:nowrap}tr.f td{background:#f4f4f4;font-weight:700}thead{display:table-header-group}tr{page-break-inside:avoid}@media print{.bar{display:none}}</style></head><body>' +
     (standalone ? '<div class="bar" style="text-align:right"><button onclick="window.print()">列印</button></div>' : '') + '<h1>' + e(vehLabel(v)) + '　維護表</h1><p>目前里程 ' + e(cur ? num(cur) + ' km' : '尚無紀錄') + '　' + e(today()) + (info ? '　' + e(info) : '') + '</p>' +
-    '<table><colgroup><col style="width:15mm"><col style="width:11mm"><col style="width:13mm">' + cols.map(() => '<col>').join('') + '</colgroup><thead>' + head + '</thead><tbody>' + body + foot + '</tbody></table></body></html>';
+    '<table><colgroup><col style="width:15mm"><col style="width:20mm"><col style="width:16mm">' + colW.map(w => '<col style="width:' + w + 'mm">').join('') + '</colgroup><thead>' + head + '</thead><tbody>' + body + foot + '</tbody></table></body></html>';
 }
 function openMaintTable(vid){
   if (!S.vehicles[vid]) return;
@@ -6045,10 +6051,10 @@ function openMaintTable(vid){
     const cell = (txt, extra) => h('td', {style:'text-align:left;vertical-align:top;white-space:pre-wrap;min-width:110px;max-width:240px;overflow-wrap:anywhere;background:var(--panel);' + (extra || ''), text:txt});
     const mkTable = () => { const list = st.desc ? rows.slice().reverse() : rows; return h('table', {class:'tbl', 'aria-label':'維護表', style:'font-size:13px'},
       h('thead', null, h('tr', null, h('th', {style:'left:0;z-index:2;min-width:96px', text:'里程／日期'}), h('th', {text:'保養地點'}), h('th', {text:'金額'}),
-        ...cols.map(c => h('th', {'aria-label':'欄 ' + c.n, style:'min-width:110px;white-space:normal'}, c.n, c.km ? h('small', {style:'display:block;font-weight:400', text:mtKmTxt(c.km)}) : null)))),
+        ...cols.map(c => h('th', {'aria-label':'欄 ' + c.n, style:'min-width:' + (c.k === 'other' ? 230 : 110) + 'px;white-space:normal'}, c.n, c.km ? h('small', {style:'display:block;font-weight:400', text:mtKmTxt(c.km)}) : null)))),
       h('tbody', null, list.map(r => h('tr', {'aria-label':'維護紀錄 ' + (r.m.date || '') + ' ' + (r.m.odo || ''), style:canEdit ? 'cursor:pointer' : '', onclick:canEdit ? () => openMaintForm(vid, r.m, {table:true}) : null},
         h('td', {style:'position:sticky;left:0;background:var(--panel);vertical-align:top;text-align:left'}, h('b', {text:r.m.odo ? num(r.m.odo) + ' km' : '—'}), h('small', {style:'display:block;font-weight:400;color:var(--ink3)', text:r.m.date || ''})), h('td', {style:'vertical-align:top', text:r.m.vendor || ''}), h('td', {style:'vertical-align:top;white-space:nowrap', text:Number(r.m.cost) > 0 ? money(r.m.cost) : ''}),
-        ...cols.map(c => cell(c.k in r.cells ? (r.cells[c.k] || '✓') : ''))))),
+        ...cols.map(c => cell(c.k in r.cells ? (r.cells[c.k] || '✓') : '', c.k === 'other' ? 'min-width:230px' : ''))))),
       h('tfoot', null, h('tr', {'aria-label':'下次保養里程'}, h('td', {style:'position:sticky;left:0;background:var(--soft);font-weight:700;vertical-align:top', text:'下次保養'}), h('td', {colspan:2, style:'background:var(--soft);vertical-align:top', text:'目前 ' + (cur ? num(cur) + ' km' : '—')}),
         ...cols.map(c => cell(mtDueTxt(c, due[c.k]), 'background:var(--soft);font-weight:700;color:' + col(due[c.k])))))); };
     const info = mtInfoLines(v), dyn = h('div');
@@ -6059,6 +6065,10 @@ function openMaintTable(vid){
       h('div', {class:'panel pad', style:'margin-bottom:8px'}, h('div', {style:'display:flex;justify-content:space-between;gap:8px;align-items:baseline'}, h('b', {class:'lg', text:vehLabel(v)}), h('b', {'aria-label':'目前里程', text:cur ? num(cur) + ' km' : '尚無紀錄'})),
         info.length ? h('small', {style:'display:block;margin-top:4px;overflow-wrap:anywhere', 'aria-label':'車輛資料', text:info.map(([k, t]) => k + ' ' + t).join('　')}) : null),
       nOver || nSoon ? h('div', {class:'note ' + (nOver ? 'bad' : 'warn'), 'aria-label':'保養提醒', style:'margin-bottom:10px', text:(nOver ? '⚠ ' + nOver + ' 項已經超過保養里程' : '') + (nOver && nSoon ? '，' : '') + (nSoon ? nSoon + ' 項快到了' : '') + '（看最下面「下次保養」那一列）'}) : null,
+      (() => { const hk = mtHistKey(v); if (!hk || mtHistDone(v) || !canEdit) return null; const H = MT_HISTORY[hk];
+        return h('div', {class:'panel pad', 'aria-label':'歷史紀錄', style:'margin-bottom:10px'}, h('b', {text:'有舊維護表的歷史紀錄可以載入'}),
+          h('small', {class:'hint', style:'display:block;margin:4px 0 8px', text:H.plate + ' 共 ' + H.records.length + ' 筆（' + mtHistRange(H) + '）。載入後每一筆都能修改；不會記入零用金，也不會重複。'}),
+          h('button', {class:'btn', 'aria-label':'載入歷史紀錄', onclick:() => mtHistAsk(hk, vid)}, '載入歷史紀錄')); })(),
       dyn,
       h('small', {class:'hint', style:'display:block;margin-top:6px', text:'下次保養里程＝這個項目最近一次的里程＋週期；週期和項目名稱在「設定」裡改。點一列可以修改。'}));
     const foot = [see('export') && rows.length ? h('button', {class:'btn ghost', 'aria-label':'匯出維護表', onclick:() => openExport(dsMaintTable(v))}, icon('down'), '匯出') : null,
@@ -6067,10 +6077,46 @@ function openMaintTable(vid){
     return {body, foot};
   });
 }
+/* -fo：舊維護表（Excel）的歷史紀錄。key＝車牌去掉符號。每筆：[日期, 里程, 金額, 保養地點, {項目代號:內容}, 備註]。
+   里程用格子裡寫的實際里程（沒有才用原表「里程」欄）；購車款不放金額欄（不算進累計保養費）；沒寫日期的暫用附近的日期並在備註說明 */
+const MT_HISTORY = {"ATY2812":{"plate":"ATY-2812","name":"","items":[{"k":"a","n":"A.機油&油芯","km":5000},{"k":"b","n":"B.空氣芯","km":20000},{"k":"c","n":"C.方向機油","km":30000},{"k":"d1","n":"D.汽油芯","km":40000},{"k":"d2","n":"D.煞車油","km":40000},{"k":"d3","n":"D.齒輪油","km":40000},{"k":"d4","n":"D.水箱精","km":40000},{"k":"d5","n":"D.正時皮帶","km":40000},{"k":"f","n":"剎車皮(前)","km":45000},{"k":"e2","n":"E.火星塞","km":50000},{"k":"r","n":"剎車皮(後)","km":45000},{"k":"w","n":"雨刷","km":0},{"k":"t1","n":"前輪","km":0},{"k":"t2","n":"後輪","km":0},{"k":"e1","n":"E.水幫浦","km":150000},{"k":"bat","n":"電池","km":0}],"info":{"reg":"2019.02 領牌（2018.01 出廠）"},"records":[["2019-02-14",0,0,"購車",{"other":"購車款 NT$372,000（購車款不計入金額欄，避免算進累計保養費）\n(2018.01出廠,2019.02領牌)\n成交價:車價含稅$37.2萬(車價354285+稅11715)\n訂車:2019.2.14(訂金1萬)\n新作三門車棚,總車高195cm(因鐵門高203cm):$9300\n車棚發票:面額$4000,稅金:$500\n108年稅金 牌照稅:2344 燃料費:4173 強制險:2230 驗車費:450 驗車工資:1000 變更工資:500 行照費:200 刻車門公司字:200 總共:373097"}],["2019-02-20",10000,4800,"公司",{"a":"108/2/20 10000KM\n延長保固$4800(可保養3次)"}],["2019-03-13",11313,40,"公司",{"a":"108/3/13 11313KM\n第2次保養\n螺絲$15,墊片25,"}],["2019-06-18",16476,495,"公司",{"a":"108/6/18 16476KM\n螺絲$15,墊片25,\n工資455"}],["2019-09-10",21251,1190,"公司",{"a":"108/9/10 21251KM\n螺絲$15,墊片25,\n工資840","b":"108/9/10 21251KM\n空氣芯310"}],["2019-12-05",26285,5295,"公司",{"a":"108/12/5 26285KM\n保養$5295"}],["2019-12-06",25000,2200,"固利",{"t1":"更換輪胎\n前輪1輪"},"原表這一列沒有寫日期，暫放在 108/12/5 後面，請修改"],["2020-03-03",31413,204,"公司",{"a":"109/3/3 31413KM\n螺絲$15,墊片25,\n工資$505","c":"109/3/3 31413KM\n動力方向機油庫\n385*3"}],["2020-05-22",36402,495,"公司",{"a":"109/5/22 36402KM\n保養工資$455\n機油盆放油螺絲$15\n機油盆放油螺絲墊片$25"}],["2020-05-25",36436,6900,"公司",{"d5":"109/5/25\n36436K\n水泵浦驅動皮帶給800\n水泵浦發電機皮帶$1220\n方向機皮帶880\n工資800","other":"109/5/25\n36436K\n延長保固$4000"}],["2020-08-21",41093,4900,"公司",{"a":"109/8/21 41093KM\n機油$387*4, 油芯$180, 螺絲$14,墊片23,工資$1374","b":"109/8/21 41093KM\n空氣芯279","d1":"109/8/21 41093KM\n汽油芯576","d2":"109/8/21 41093KM\n煞車油360","d3":"109/8/21 41093KM\n齒輪油3x$179","d4":"109/8/21 41093KM\n水箱精2L$450"}],["2020-11-12",45000,5550,"公司",{"a":"109/11/12\n45000KM 機油4罐$1548,放油螺絲墊片$23,機油油底殼放油螺絲$14,機油芯$180,定期保養$520,機油油泥清洗劑*特價$385 引擎機油油精$441","f":"109/11/12\n45000KM\n前碟剎車來令片總成..更換$500\n前碟剎車來令片1314","other":"109/11/12 45000KM\n玻璃油膜清潔$500\n雨刷精濃縮錠$99\n牌照燈燈泡$26"}],["2021-01-19",50810,3060,"公司",{"a":"110/1/19 50810KM\n機油$387*4, 油芯$180, 螺絲$14,墊片23,工資$845","e2":"110/1/19\n50810KM\n火星塞125x4"}],["2021-01-20",50843,6900,"固利",{"t1":"110/1/20\n50843KM\n輪胎$2300*3"}],["2021-06-17",60349,2000,"固利",{"a":"110/6/17 60349KM\n機油$300*4 油芯$150,空氣芯$250\n雨刷片$200*2","b":"110/6/17 60349KM\n空氣芯$250","w":"110/6/17 60349KM\n雨刷片$200*2"}],["2021-09-30",68039,2339,"公司",{"a":"110/9/30 68039KM\n機油$396*4, 油芯$198, 螺絲$14,墊片23,工資$520"}],["2021-10-04",68213,7808,"公司",{"b":"110/10/4\n68213KM 空氣芯279","c":"110/10/4\n68213KM\n方向機油\n279","d3":"110/10/4\n68213KM\n齒輪油\n3x$179","d4":"110/10/4\n68213KM\n水箱精\n$450","d5":"110/10/4 68213KM\n正時皮帶$945, 發電機皮帶$243, 方向機&冷氣皮帶給$792,正時張力器$666,更換工資$2500"}],["2021-12-16",73390,1600,"固利",{"a":"110/12/16\n73390KM\n機油300*4, 油芯$150","b":"110/12/16\n73390KM\n空氣芯250"}],["2022-05-04",82881,2000,"固利",{"a":"111/5/4 82881KM\n機油4罐*300,油芯150,","b":"111/5/4 82881KM\n空氣芯250","w":"111/5/4\n82881KM\n雨刷2支\n*200"}],["2022-08-12",91406,14000,"固利",{"a":"111/8/12 91406KM\n機油4罐*300,油芯150","b":"111/8/12\n91406KM\n空氣芯250","d3":"111/8/12\n91406KM\n齒輪油4罐\n*300","d5":"111/8/12 91406KM\n時規板帶2000,外皮帶2只*600,拆換工資1800","f":"111/8/12\n91406KM\n前剎車皮\n1500","t1":"111/8/12\n91406KM\n輪胎2*2300,"}],["2022-12-06",98359,6500,"大勝",{"a":"111/12/6 98359KM\n機油4罐*$350\n,油芯$200","b":"111/12/6\n98359KM\n空氣芯$300","e2":"110/12/6\n98359KM\n火星塞$250x4","w":"111/12/6\n98359KM\n18吋16吋\n雨刷2支*200","bat":"111/12/6\n98359KM\n原55D, 剩17…（原表字被截斷）\nVARTA\n65B24RS\n電池$2400","other":"111/12/6\n98359KM\n儀表燈泡4顆\n(含拆工資)\n$800"}],["2023-03-30",106200,7500,"大勝",{"a":"112/3/30\n106200KM\n機油4罐*$350\n,油芯$200","c":"112/3/30\n106200KM\n方向機油\n(循環)\n$1200","d1":"112/3/30\n106200KM\n汽油芯\n$800, 工資\n另計$500","d2":"112/3/30\n106200KM\n煞車油(四\n輪排放)\n$1800","d4":"112/3/30\n106200KM\n水箱精\n$1600","other":"免費更換4個燈泡"}],["2023-07-19",114500,2400,"大勝",{"a":"0112/7/19\n114500KM\n機油4罐*$350\n,油芯$200","b":"0112/7/19\n114500KM\n空氣芯$300","r":"後剎車皮,有拆卸\n檢查,還可以稱到15WKM","other":"免費更換2個小燈泡"}],["2023-08-07",115900,2700,"大勝",{"other":"0112/8/7\n115900KM\n怠速不穩定\nPVC閥門$700\nPVC閥門橡皮$200\n廢氣回收管$400\n通氣管$400\n怠速馬達與節氣清洗$1000"}],["2023-08-30",115000,2500,"固利",{"t2":"0112/8/30\n更換右後輪$2500"}],["2023-11-10",123000,15000,"大勝",{"a":"0112/11/10\n123000KM\n機油4罐*$350\n油芯$200","f":"112/11/10 123000KM\n前剎車皮(碳)$1800","other":"0112/11/10\n\n風箱仁 膨脹閥 $3800\n冰點開關$1000\n冷媒一台$1500\n拆裝工資$2500\n怠速馬達$2800"}],["2023-08-30",120000,5000,"固利",{"t2":"0112/8/30\n更換右前輪$2500\n更換左後輪$2500"}],["2024-03-11",135000,3000,"大勝",{"a":"0113/03/11\n135000KM\n機油4罐*$350\n油芯$200","b":"0113/3/11\n135000KM\n空氣芯$300","d4":"0113/3/11\n135000KM\n添加水箱\n精$300","w":"0113/3/11\n135000KM\n雨刷片18吋$250\n雨刷片16吋$250","other":"0113/3/11\n135000KM\n左後剎車燈炮$0\n右後輪軸異音磨損需注意\n前保桿固定"}],["2024-10-24",147500,4600,"大勝",{"a":"0113/10/24\n147500KM\n機油4罐*$350\n油芯$200","b":"0113/10/24\n147500KM\n空氣芯$300","d4":"0113/10/24\n135000KM\n添加水箱\n精$300","f":"113/10/24\n前煞車來令片\n$1800","other":"113/10/24\n左前門內把(含工資)$600"}],["2024-11-20",148000,4800,"固利",{"t1":"0113/11/20 148000km\n更換右前輪$2400\n更換左前輪$2400"}],["2025-02-12",154200,7300,"固利",{"a":"0114/2/12\n154200KM\n機油4罐*$300\n油芯$150","b":"0114/2/12\n154200KM\n空氣芯$250","t2":"114/2/3 153900KM\n更換後2輪$2400*2","other":"114/2/3 153900KM左前輪軸承更換,油封$2500"}],["2025-02-12",154200,4300,"固利",{"c":"15萬更換","d2":"0114/2/12\n154200KM\n煞車油更\n換$1200","d3":"0114/2/12\n154200KM差\n速油$350*4","d4":"15萬更換","e2":"15萬更換","r":"0114/2/12 154200KM後剎車皮$1700","e1":"15萬更換","other":"汽油芯：本車無汽油芯\n正時皮帶：13萬更換"}],["2025-05-26",159000,26250,"固利",{"a":"0114/5/26\n159000KM\n機油4罐*$350\n油芯$150","other":"安全扣$800\n2025/5/16,冷氣風箱4800,膨脹閥$1500,備水桶2300,冷氣風扇3000,冷氣…（原表這行字被截斷，後面看不到）\n2025/5/30,冷排4800\n2025/6/16,節氣門$6500"}],["2025-12-12",160000,2150,"固利",{"a":"0114/12/12\n15KM\n機油4罐*$500\n油芯$150"}],["2026-02-11",170000,6000,"固利",{"other":"115/2/11\n發電機$5800\n電瓶$2000\n115/4/2 積碳藥水…（原表字被擋住）\n115/4/7 積碳藥水$600"}],["2026-04-17",183508,10500,"固利",{"a":"115/4/17\n183508KM\n機油4罐*$500\n油芯$150","b":"0115/4/17\n183508KM\n空氣芯$250","d2":"115/4/17\n剎車油$1200","other":"115/4/17\n離合器$2800\n離合器壓板$3000\n離合器軸承$800\n飛輪軸承$300"}]]},"BRB9167":{"plate":"BRB-9167","name":"LEXUS RX350","items":[{"k":"a","n":"A.機油&油芯","km":5000},{"k":"b","n":"B.空氣芯","km":20000},{"k":"c","n":"C.方向機油","km":30000},{"k":"d1","n":"D.汽油芯","km":40000},{"k":"d2","n":"D.煞車油","km":40000},{"k":"d3","n":"D.齒輪油","km":40000},{"k":"d4","n":"D.水箱精","km":40000},{"k":"bat","n":"D.電池","km":0},{"k":"d5","n":"D.正時皮帶","km":40000},{"k":"br","n":"剎車皮(前,後)","km":45000},{"k":"e1","n":"E.水幫浦","km":150000},{"k":"e2","n":"E.火星塞","km":50000},{"k":"w","n":"雨刷","km":0},{"k":"t1","n":"前輪","km":0},{"k":"t2","n":"後輪","km":0}],"info":{"spec":"RX350 2.4L　279hp@6000rpm 43.8kgm@1700~3600rpm","reg":"2023.03.20 領牌","fuelTax":"6180（7/1 燃料稅）","licTax":"11230（4/1 牌照稅）","note":"輪胎尺碼 235/50R21；業務：謝維鴻 0928655425；車高1695mm、車重1890kg、軸距2850mm、標準行李箱容量612ltr、油箱容量67.5ltr、市區油耗9.09km/ltr、高速油耗14.44km/ltr、平均油耗11.9km/ltr；原表另一行：279hp@5500rpm,13.7kgm@4500rpm,165R13"},"records":[["2023-03-20",10,0,"LEXUS北台中",{"other":"購車款 NT$1,590,000（購車款不計入金額欄，避免算進累計保養費）\n領牌 2023.03.20"}],["2023-03-20",10,20000,"車麗美車體鍍膜車身&前…",{},"原表沒有寫日期，暫用領牌日 2023-03-20，請修改；「保養地點」這格字被截斷"],["2023-03-20",10,17500,"隔熱紙 前擋,C32 可見光…",{},"原表沒有寫日期，暫用領牌日 2023-03-20，請修改；「保養地點」這格字被截斷"],["2023-03-20",10,0,"行車紀錄器MiVue 835T",{},"原表沒有寫日期，暫用領牌日 2023-03-20，請修改"],["2023-03-20",1000,0,"LEXUS高雄建國廠",{},"原表沒有寫日期，暫用領牌日 2023-03-20，請修改"],["2023-09-28",4851,4274,"LEXUS高雄建國廠",{"a":"2023/9/28\n4851km\n首半年定保"}],["2024-05-01",13362,5178,"LEXUS南港_國都",{"a":"2024/5/1\n13362km\n每半年定保\n雙人快速定保服務","b":"2024/5/1\n13362KM\n自行更換冷氣濾網$600(蝦皮)"}],["2024-11-10",21468,10160,"LEXUS南港_國都",{"a":"2024/11/10\n21468KM\n$5634","other":"輪胎平衡對調 $600\n引擎清潔油 $1350+$2576"}],["2025-05-19",30532,7734,"LEXUS士林_國都",{"a":"2025/5/19,30532KM保養,\nL48保養套餐$7134,後輪平衡$600"}],["2025-11-01",38652,6244,"LEXUS三重_國都,陳文彬",{"a":"2025/11/1, 38652KM保養,技術員:潘瑋軒,吳孟哲\nL35保養$5644, 輪胎平衡對調$600","br":"左前:8mm,左後:7mm\n右前:8mm, 右後:7mm","t1":"左前胎紋:6.4mm,\n右前胎輪:6.4mm"}],["2026-05-16",48836,6394,"LEXUS三重_國都,潘瑋軒",{"a":"2026/5/16,48836km,\nL24保養 $6394\n機油5.3L油芯，墊片","b":"2026/5/18\n蝦皮買\n自行引擎空氣濾網$145(蝦皮)\n自行更換冷氣濾網$100(蝦皮)","bat":"電池435CCA低於原廠建議550…（原表字被截斷）","br":"左前:7mm,左後:7mm\n右前:7mm, 右後:7mm","t1":"前胎紋:4.7mm,\n後胎輪:5mm\n胎壓250psi/kpa","other":"無後輪平衡"}],["2026-06-24",50630,0,"LEXUS三重_國都,潘瑋軒",{"bat":"電池658CCA","t1":"左前胎紋:5mm,左後胎紋:5mm,胎壓:250PSI\n右前胎輪:5mm,右後胎紋:5mm,胎壓:250PSI","other":"更換副駕駛座皮椅\n2026/6/24\n更換副駕駛座椅椅墊皮"}],["2026-08-30",54000,5800,"正負極電池",{"bat":"2026/8/30義大 FIAMM TR760 70ah 760CCA 278 × 175 × 190 mm right positive 韓國：$4500，kawasaki$5000…（原表字被截斷）","t1":"左前胎紋:4mm,左後胎紋:4mm,胎壓:250PSI\n右前胎輪:4mm,右後胎紋:4mm,胎壓:250PSI"}],["2026-09-14",54639,265,"更換雨刷",{"w":"2026/9/14，54639KM ,蝦皮購買原廠雨刷26+18"}]]}};
+const mtHistKey = v => { const k = normPlate(v && v.plate); return MT_HISTORY[k] ? k : ''; };
+const mtHistDone = v => { const k = mtHistKey(v); return !!(k && v.mtLoaded && v.mtLoaded[k]); };
+const mtHistRange = H => { const ds = H.records.map(r => r[0]).sort(); return ds[0] + '～' + ds[ds.length - 1]; };
+/* 載入：沒有這台車就先新增車輛；項目欄沒設定過就用原表的欄位，設定過就保留、只補上沒有的；車輛資料已經填的不動；已經有的紀錄（同日期、里程、金額）不重複 */
+async function mtLoadHistory(key, vid){
+  const H = MT_HISTORY[key]; if (!H) return false;
+  let added = 0, skipped = 0, newVeh = false, id = vid;
+  const ok = await run(async () => {
+    if (!id){ const ref = S.db.collection('vehicles').doc(); await ref.set({plate:H.plate, name:H.name || '', type:'car', fuelType:'95', driver:'', active:true, createdBy:S.meId || null, createdAt:Date.now()}); id = ref.id; newVeh = true; }
+    const v0 = S.vehicles[id] || {}, cur = Array.isArray(v0.mtItems) && v0.mtItems.length ? v0.mtItems.filter(x => x && x.k !== 'other') : null;
+    const items = cur ? [...cur, ...H.items.filter(x => !cur.some(y => y.k === x.k))] : H.items, info = {...H.info};
+    for (const [k, t] of Object.entries(v0.mtInfo || {})) if (String(t || '').trim()) info[k] = t;
+    const nameOf = k => k === 'other' ? '其它' : ((items.find(x => x.k === k) || {}).n || k);
+    const mine = Object.values(S.maint).filter(m => m.vehicleId === id);
+    for (let i = 0; i < H.records.length; i++){
+      const [date, odo, cost, vendor, cells, note] = H.records[i], rid = 'mth-' + key + '-' + String(i + 1).padStart(2, '0');
+      if (S.maint[rid] || mine.some(m => m.date === date && Number(m.odo || 0) === odo && Number(m.cost || 0) === cost)){ skipped++; continue; }
+      const names = Object.keys(cells).map(nameOf).map(mtPlain).filter(Boolean);
+      await S.db.doc('maint/' + rid).set({vehicleId:id, date, odo, cost, vendor, item:names.length ? names.join('、') : '（原表沒有項目）', cells, note:note || '', nextDate:'', nextOdo:null, fromCash:false, fund:null, catId:null, hist:key, by:S.meId || null, at:Date.parse(date + 'T12:00:00+08:00') + i});
+      added++;
+    }
+    await S.db.doc('vehicles/' + id).update({mtItems:items, mtInfo:info, mtLoaded:{...(v0.mtLoaded || {}), [key]:Date.now()}});
+    return true;
+  });
+  if (ok) toast('已載入 ' + added + ' 筆' + (skipped ? '（' + skipped + ' 筆已經有，略過）' : '') + (newVeh ? '，並新增車輛 ' + H.plate : ''));
+  return ok ? {id, added, skipped, newVeh} : false;
+}
+async function mtHistAsk(key, vid){
+  const H = MT_HISTORY[key]; if (!H) return;
+  const n = Object.values(S.maint).filter(m => m.vehicleId === vid).length;
+  if (!await dialog({title:'載入 ' + H.plate + ' 的歷史維護紀錄？', msg:'會新增 ' + H.records.length + ' 筆維護紀錄（' + mtHistRange(H) + '），並把這台車的保養項目欄位、車輛資料設成原表的樣子（已經填的不動）。' + (vid && n ? '這台車目前已有 ' + n + ' 筆紀錄，不會動；同日期、里程、金額相同的會略過。' : '') + '不會記入零用金。載入後每一筆都能點開修改。', ok:'載入'})) return;
+  return mtLoadHistory(key, vid);
+}
 function openMtSetup(vid){
   const v0 = S.vehicles[vid]; if (!v0) return;
   if (!can('vehicle')) return toast('你的角色沒有這項操作的權限');
-  const st = {items:mtItemsOf(v0).map(x => ({...x})), info:{spec:'', vin:'', reg:'', warranty:'', fuelTax:'', licTax:'', ...(v0.mtInfo || {})}};
+  const st = {items:mtItemsOf(v0).map(x => ({...x})), info:{spec:'', vin:'', reg:'', warranty:'', fuelTax:'', licTax:'', note:'', ...(v0.mtInfo || {})}};
   const sh = sheet({title:'維護表設定　' + vehLabel(v0)}), listBox = h('div');
   const used = k => Object.values(S.maint).filter(m => m.vehicleId === vid && m.cells && typeof m.cells === 'object' && k in m.cells).length;
   const mv = (i, d) => { const j = i + d; if (j < 0 || j >= st.items.length) return; [st.items[i], st.items[j]] = [st.items[j], st.items[i]]; paint(); };
@@ -6088,7 +6134,7 @@ function openMtSetup(vid){
     const ok = await run(async () => { await S.db.doc('vehicles/' + vid).update({mtItems:items, mtInfo:info}); return true; });
     if (ok){ toast('已儲存'); sh.forceClose(); }
   }}, '儲存');
-  put(sh.bodyEl, h('div', {class:'sec-h'}, h('h2', {text:'車輛資料（選填，顯示在維護表上方）'})), inf('spec', '車型規格', '例：2021款 1.5L 2WD 5MT 帆布篷高217cm'), inf('vin', '車身編號'), inf('reg', '重新掛牌', '例：111.11.17'), inf('warranty', '保固', '例：原廠保固3年10萬公里'), h('div', {class:'f2'}, inf('fuelTax', '每年燃料稅'), inf('licTax', '牌照稅')),
+  put(sh.bodyEl, h('div', {class:'sec-h'}, h('h2', {text:'車輛資料（選填，顯示在維護表上方）'})), inf('spec', '車型規格', '例：2021款 1.5L 2WD 5MT 帆布篷高217cm'), inf('vin', '車身編號'), inf('reg', '重新掛牌', '例：111.11.17'), inf('warranty', '保固', '例：原廠保固3年10萬公里'), h('div', {class:'f2'}, inf('fuelTax', '每年燃料稅'), inf('licTax', '牌照稅')), inf('note', '備註', '例：輪胎尺碼、油箱容量、業務聯絡人'),
     h('div', {class:'sec-h'}, h('h2', {text:'保養項目與週期（km）'})), h('small', {class:'hint', style:'display:block;margin:-4px 0 8px', text:'每一項寫週期（多少公里保養一次），維護表最下面就會算出下次保養里程；週期空白＝不提醒。「其它」固定在最後。已經有紀錄的項目不能刪除，可以改名。'}), listBox,
     h('div', {class:'btns'}, h('button', {class:'btn ghost sm', type:'button', 'aria-label':'新增項目', onclick:() => { st.items.push({k:'x' + Date.now().toString(36) + st.items.length, n:'', km:0}); paint(); }}, icon('plus'), '新增項目'),
       h('button', {class:'btn ghost sm', type:'button', 'aria-label':'恢復預設項目', onclick:() => { st.items = MT_DEF.map(x => ({...x})); paint(); }}, '恢復預設項目')));
@@ -6210,6 +6256,10 @@ function pVeh(){
   if (due.length) page.append(h('section', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:'保養提醒'})),
     h('div', {class:'panel'}, due.map(({v, m, d}) => h('button', {class:'row', onclick:() => openVehicle(v.id)},
       h('span', null, h('b', {text:v.plate + '　' + m.item}), h('br'), h('small', {class:d.overdue ? 'overdue' : 'soon', text:d.text})), null)))));
+  if (can('vehicle')){ const todo = Object.keys(MT_HISTORY).map(k => ({k, H:MT_HISTORY[k], v:Object.values(S.vehicles).find(x => normPlate(x.plate) === k)})).filter(x => !x.v || !mtHistDone(x.v));
+    if (todo.length) page.append(h('section', {class:'sec', 'aria-label':'歷史維護紀錄'}, h('div', {class:'sec-h'}, h('h2', {text:'舊維護表的歷史紀錄'})),
+      h('div', {class:'panel'}, todo.map(({k, H, v}) => h('div', {class:'row', style:'align-items:center;gap:8px'}, h('span', {style:'min-width:0'}, h('b', {text:H.plate + (H.name ? '　' + H.name : '')}), h('br'), h('small', {class:'hint', text:H.records.length + ' 筆（' + mtHistRange(H) + '）' + (v ? '' : '　車輛清單還沒有這台車')})),
+        h('button', {class:'btn sm', 'aria-label':(v ? '載入歷史紀錄 ' : '新增車輛並載入 ') + H.plate, onclick:() => mtHistAsk(k, v ? v.id : '')}, v ? '載入' : '新增車輛並載入')))))); }
   { const cs = cardsActive(); if (cs.length) page.append(h('section', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:'加油儲值卡'}), fxOn('fuelCards') ? h('button', {class:'btn ghost sm', onclick:openFuelCards}, '管理') : null),
     h('div', {class:'panel'}, cs.map(c => { const bal = cardBalance(c.id), low = bal < cardAlert(c); return h('button', {class:'row', onclick:() => openFuelCard(c.id)}, h('span', null, h('b', {text:c.name}), h('br'), h('small', {text:cardPlates(c) || '未綁定車輛'})), h('span', {class:'right'}, h('b', {class:low ? 'overdue' : '', text:money(bal)}), h('br'), h('small', {class:low ? 'overdue' : '', text:low ? '⚠ 餘額偏低' : (cardBonus(c.id) ? '紅利金 ' + money(cardBonus(c.id)) : '現金點')}))); })))); }
   page.append(h('section', {class:'sec'},
@@ -13658,7 +13708,7 @@ function openAsmStep(P, n, need, it, wid, orderNo, done){
   const lack = comps.filter(x => x.q > x.stock + 0.0004), blocked = lack.length > 0 && !S.set.allowNeg;
   let skipped = false, reason = '';
   const ready = () => !blocked && (!reqScan || comps.every(x => x.ok || x.skip));
-  const go = h('button', {class:'btn grow', 'aria-label':'確認已組裝', disabled:!ready(), onclick:async () => { if (!ready()) return; go.disabled = true; const d = await postAssembly(P, n, wid, '揀貨組裝 ' + orderNo + '（補 ' + it.name + '）' + (skipped ? '　略過掃描：' + reason : '')); if (d){ toast('已組裝並入帳 ' + d.no); sh.forceClose(); done({pid:P.id, name:P.name, n, no:d.no, skipped}); } else go.disabled = !ready(); }}, '確認已組裝，入帳');
+  const go = h('button', {class:'btn grow', 'aria-label':'確認已組裝', disabled:!ready(), onclick:async () => { if (!ready()) return; go.disabled = true; const d = await postAssembly(P, n, wid, '揀貨組裝 ' + orderNo + '（補 ' + it.name + '）' + (skipped ? '　略過掃描' + (reason ? '：' + reason : '') : '')); if (d){ toast('已組裝並入帳 ' + d.no); sh.forceClose(); done({pid:P.id, name:P.name, n, no:d.no, skipped}); } else go.disabled = !ready(); }}, '確認已組裝，入帳');
   const ol = h('ol', {style:'margin:6px 0 0 18px;line-height:1.7', 'aria-label':'組裝步驟'});
   const paintSteps = () => {
     setKids(ol, ...comps.map(x => h('li', {'aria-label':'組件 ' + x.cp.sku}, '到' + pickWhere(x.shelves, '倉庫') + '，拿 ' + num(x.q) + ' ' + (x.cp.unit || '') + '「' + x.cp.name + '」',
@@ -13675,7 +13725,7 @@ function openAsmStep(P, n, need, it, wid, orderNo, done){
     if (x.ok) return {ok:true, msg:'「' + x.cp.name + '」已經掃過了' + (left() ? '，還有 ' + left() + ' 種要掃' : '')};
     x.ok = true; x.skip = false; beep(true); paintSteps();
     return {ok:true, msg:'✓ 「' + x.cp.name + '」' + (left() ? '，還有 ' + left() + ' 種組件要掃' : '，組件都確認了，可以組裝')};
-  }, onSkip:() => rtStepSheet('略過掃描', [{k:'reason', label:'為什麼略過', type:'select', value:'標籤損壞或掃不到', options:['標籤損壞或掃不到', '商品沒有標籤', '掃描設備故障', '其他'].map(x => [x, x])}], st => { comps.forEach(y => { if (!y.ok) y.skip = true; }); skipped = true; reason = st.reason; paintSteps(); sc.show({ok:true, msg:'已略過掃描（' + st.reason + '）'}); return true; }, '略過'), skipAria:'略過組裝掃描'}) : null;
+  }, onSkip:() => { comps.forEach(y => { if (!y.ok) y.skip = true; }); skipped = true; reason = ''; paintSteps(); sc.show({ok:true, msg:'已略過掃描'}); }, skipAria:'略過組裝掃描'}) : null;
   paintSteps();
   put(sh.bodyEl, h('div', {class:'panel pad', style:'margin-bottom:10px'}, h('b', {class:'big', text:'補「' + it.name + '」'}), h('br'), h('small', {text:'還差 ' + num(need) + ' ' + unit + '，這次組 ' + num(n) + ' ' + unit + (n < need - 0.0004 ? '（組件只夠組這些，其餘要用其他方式補）' : '')})),
     h('div', {class:'panel pad', style:'margin-bottom:10px'}, h('b', {text:'步驟'}), ol),
@@ -13686,9 +13736,9 @@ function openAsmStep(P, n, need, it, wid, orderNo, done){
 }
 function openDisStep(opt, it, wid, orderNo, done){
   const sh = sheet({title:'拆解補貨'}); let verified = !scanReqOn(), skipped = false, reason = '';
-  const F = opt.F, plan = opt.plan, go = h('button', {class:'btn grow', 'aria-label':'確認已拆解', disabled:!verified, onclick:async () => { go.disabled = true; const d = await postDisassembly(F, opt.n, wid, '揀貨拆解 ' + orderNo + '（補 ' + it.name + '）' + (skipped ? '　略過掃描：' + reason : '')); if (d){ toast('已拆解並入帳 ' + d.no); sh.forceClose(); done({fpid:F.id, fname:F.name, n:opt.n, yield:opt.yield, no:d.no, skipped}); } else go.disabled = false; }}, '確認已拆解，入帳');
+  const F = opt.F, plan = opt.plan, go = h('button', {class:'btn grow', 'aria-label':'確認已拆解', disabled:!verified, onclick:async () => { go.disabled = true; const d = await postDisassembly(F, opt.n, wid, '揀貨拆解 ' + orderNo + '（補 ' + it.name + '）' + (skipped ? '　略過掃描' + (reason ? '：' + reason : '') : '')); if (d){ toast('已拆解並入帳 ' + d.no); sh.forceClose(); done({fpid:F.id, fname:F.name, n:opt.n, yield:opt.yield, no:d.no, skipped}); } else go.disabled = false; }}, '確認已拆解，入帳');
   const unlock = (skip, why) => { verified = true; skipped = !!skip; reason = why || ''; go.disabled = false; };
-  const sc = scanReqOn() ? scanControls({aria:'掃描成品QR Code', placeholder:'先掃「' + F.name + '」的 QR Code，確認拿對了', onCode:c => { const p = prodByCode(c); if (p && p.id === F.id){ beep(true); unlock(false); return {ok:true, msg:'✓ 是「' + F.name + '」，可以拆解了'}; } beep(false); return {ok:false, msg:p ? '掃到「' + p.name + '」，要拆的是「' + F.name + '」' : '找不到這個條碼'}; }, onSkip:() => rtStepSheet('略過掃描', [{k:'reason', label:'為什麼略過', type:'select', value:'標籤損壞或掃不到', options:['標籤損壞或掃不到', '商品沒有標籤', '掃描設備故障', '其他'].map(x => [x, x])}], st => { unlock(true, st.reason); sc.show({ok:true, msg:'已略過掃描（' + st.reason + '）'}); return true; }, '略過'), skipAria:'略過拆解掃描'}) : null;
+  const sc = scanReqOn() ? scanControls({aria:'掃描成品QR Code', placeholder:'先掃「' + F.name + '」的 QR Code，確認拿對了', onCode:c => { const p = prodByCode(c); if (p && p.id === F.id){ beep(true); unlock(false); return {ok:true, msg:'✓ 是「' + F.name + '」，可以拆解了'}; } beep(false); return {ok:false, msg:p ? '掃到「' + p.name + '」，要拆的是「' + F.name + '」' : '找不到這個條碼'}; }, onSkip:() => { unlock(true); sc.show({ok:true, msg:'已略過掃描'}); }, skipAria:'略過拆解掃描'}) : null;
   put(sh.bodyEl, h('div', {class:'panel pad', style:'margin-bottom:10px'}, h('b', {class:'big', text:'補「' + it.name + '」'}), h('br'), h('small', {text:'還差 ' + num(opt.need) + ' ' + (it.unit || '')})),
     h('div', {class:'panel pad', style:'margin-bottom:10px'}, h('b', {text:'步驟'}), h('ol', {style:'margin:6px 0 0 18px;line-height:1.7'}, h('li', {'aria-label':'拿成品', text:'到' + pickWhere(shelfAll(F, wid), '倉庫') + '，拿 ' + num(opt.n) + ' ' + (F.unit || '') + '「' + F.name + '」'}), scanReqOn() ? h('li', {text:'掃描它的 QR Code，確認拿對'}) : null, h('li', {text:'拆開，會得到 ' + num(opt.yield) + ' ' + (it.unit || '') + '「' + it.name + '」'}), plan && plan.hint ? h('li', {text:plan.hint}) : null, h('li', {text:'拆好放到' + ((plan && plan.place) || shelfOf(S.products[it.pid], wid) || '原本的架位')}), h('li', {text:'按「確認已拆解，入帳」，系統自動調整庫存'}))),
     !opt.ok ? h('div', {class:'note bad', text:'成品庫存只有 ' + num(opt.fstock) + '，不夠拆 ' + num(opt.n) + '。'}) : null, sc ? sc.el : null);
@@ -13766,7 +13816,8 @@ function openPickOrder(orderId, opts){
     alertMsg = '✗ 走錯了：這裡是 ' + sq.code + (later ? '（「' + later.name + '」的架位，之後才到）' : '') + '，現在要去 ' + tgt; paint();
     return {ok:false, msg:alertMsg};
   }
-  function skipScan(it){ rtStepSheet('略過掃描', [{k:'reason', label:'為什麼要略過', type:'select', value:'標籤損壞或掃不到', options:['標籤損壞或掃不到', '商品沒有標籤', '掃描設備故障', '其他'].map(x => [x, x])}, {k:'note', label:'說明（選填）', value:''}], st => { mark(it, it.qty, {skip:true, skipReason:st.reason, skipNote:(st.note || '').trim()}); return true; }, '略過並確認揀貨'); }
+  /* -fq：「略過掃描」就是一個按鈕：按下去這一項算已揀（照應揀數量），不再問原因；進度仍會寫「⚠ 略過掃描 N 項」 */
+  function skipScan(it){ toast('已略過掃描：' + it.name + ' 算已揀'); return mark(it, it.qty, {skip:true}); }
   async function unmark(it){ if (B) return bUnmark(it); const its = {...pk.items}; delete its[it.pid]; pk = {...pk, items:its, done:false}; paint(); await writePick(orderId, pk); }
   function skip(it){ const rest = route().filter(i => !pickHandled(pk, i.pid)), k = rest.findIndex(i => i.pid === it.pid); if (rest.length > 1){ focus = rest[(k + 1) % rest.length].pid; skipped.add(it.pid); alertMsg = ''; paint(); speakCur('先跳過，'); } }
   async function shortSheet(it){
@@ -13954,7 +14005,7 @@ function openPickOrder(orderId, opts){
       nextPanel(c, rt),
       h('div', {class:'sec-h'}, h('h2', {text:'整條路線'})), h('small', {class:'hint', style:'display:block;margin:0 0 6px', text:'全部商品，依架位排列。✓ 揀好了　➜ 現在這一項　↩ 先跳過，最後回來補'}),
       h('div', {class:'panel'}, rt.map((it, i) => { const d = pk.items && pk.items[it.pid], isCur = c && c.pid === it.pid, sIdx = st.findIndex(g => g.items.includes(it)), zoneHd = multiZone && (i === 0 || navZone(navShelf(rt[i - 1])) !== navZone(navShelf(it))) ? h('div', {'aria-label':'區域 ' + (navZone(navShelf(it)) || '無架位'), style:'padding:6px 12px;font-weight:800;background:var(--soft);color:var(--ink3)', text:navZone(navShelf(it)) ? navZone(navShelf(it)) + ' 區' : '沒有架位'}) : null;
-        return [zoneHd, h('div', {class:'row', 'aria-label':'商品 ' + (i + 1), style:'align-items:center;' + (isCur ? 'background:var(--brands)' : '')}, h('button', {style:'display:flex;gap:10px;align-items:center;text-align:left;min-width:0', 'aria-label':'選這一項 ' + it.sku, onclick:() => { if (!d){ skipped.delete(it.pid); alertMsg = ''; focus = it.pid; paint(); speakCur(); } }}, h('span', {'aria-hidden':'true', style:'flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;' + (d ? 'background:var(--brand);color:#fff' : (isCur ? 'background:var(--brand);color:#fff' : 'background:var(--soft);color:var(--ink3)')), text:d ? '✓' : (isCur ? '➜' : String(sIdx + 1))}), h('span', {style:'display:flex;gap:4px;flex:none'}, ...((it.packs || [])[0] ? [h('img', {src:it.packs[0], alt:it.name + '包裝', style:'width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--line)'})] : []), (it.pics || [])[0] ? h('img', {src:it.pics[0], alt:it.name, style:'width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--line)'}) : ((it.packs || [])[0] ? null : h('div', {style:'width:40px;height:40px;display:grid;place-items:center;background:var(--soft);border-radius:8px;color:var(--ink3);font-size:10px', text:'沒照片'}))), h('span', {style:'min-width:0'}, h('b', {text:(d ? '✓ ' : '') + it.name}), h('br'), h('small', {text:(it.shelf || '沒有架位') + ((it.more || []).length ? '（另有 ' + it.more.join('、') + '）' : '') + '　' + num(it.qty) + ' ' + (it.unit || '') + (B && it.parts.length > 1 ? '（' + it.parts.length + ' 張單）' : '') + (d && d.short ? '　實際 ' + num(d.q) + '（不足）' : '') + (d && d.scanned ? '　已掃描' : '') + (d && d.skip ? '　⚠ 略過掃描（' + d.skipReason + '）' : '') + (!d && skipped.has(it.pid) ? '　↩ 先跳過，最後回來補' : '') + (!d && needOf(it) > 0 ? '　⚠ 庫存不足' : '') + (!d && ((WO.get(it.pid) || []).length || (S.products[it.pid] && hasBom(S.products[it.pid]) && S.products[it.pid].active !== false)) ? '　🔧 拆組工單' : '')}))),
+        return [zoneHd, h('div', {class:'row', 'aria-label':'商品 ' + (i + 1), style:'align-items:center;' + (isCur ? 'background:var(--brands)' : '')}, h('button', {style:'display:flex;gap:10px;align-items:center;text-align:left;min-width:0', 'aria-label':'選這一項 ' + it.sku, onclick:() => { if (!d){ skipped.delete(it.pid); alertMsg = ''; focus = it.pid; paint(); speakCur(); } }}, h('span', {'aria-hidden':'true', style:'flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:800;' + (d ? 'background:var(--brand);color:#fff' : (isCur ? 'background:var(--brand);color:#fff' : 'background:var(--soft);color:var(--ink3)')), text:d ? '✓' : (isCur ? '➜' : String(sIdx + 1))}), h('span', {style:'display:flex;gap:4px;flex:none'}, ...((it.packs || [])[0] ? [h('img', {src:it.packs[0], alt:it.name + '包裝', style:'width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--line)'})] : []), (it.pics || [])[0] ? h('img', {src:it.pics[0], alt:it.name, style:'width:40px;height:40px;object-fit:cover;border-radius:8px;border:1px solid var(--line)'}) : ((it.packs || [])[0] ? null : h('div', {style:'width:40px;height:40px;display:grid;place-items:center;background:var(--soft);border-radius:8px;color:var(--ink3);font-size:10px', text:'沒照片'}))), h('span', {style:'min-width:0'}, h('b', {text:(d ? '✓ ' : '') + it.name}), h('br'), h('small', {text:(it.shelf || '沒有架位') + ((it.more || []).length ? '（另有 ' + it.more.join('、') + '）' : '') + '　' + num(it.qty) + ' ' + (it.unit || '') + (B && it.parts.length > 1 ? '（' + it.parts.length + ' 張單）' : '') + (d && d.short ? '　實際 ' + num(d.q) + '（不足）' : '') + (d && d.scanned ? '　已掃描' : '') + (d && d.skip ? '　⚠ 略過掃描' + (d.skipReason ? '（' + d.skipReason + '）' : '') : '') + (!d && skipped.has(it.pid) ? '　↩ 先跳過，最後回來補' : '') + (!d && needOf(it) > 0 ? '　⚠ 庫存不足' : '') + (!d && ((WO.get(it.pid) || []).length || (S.products[it.pid] && hasBom(S.products[it.pid]) && S.products[it.pid].active !== false)) ? '　🔧 拆組工單' : '')}))),
           d ? h('button', {class:'btn ghost sm', 'aria-label':'取消 ' + it.sku, onclick:() => unmark(it)}, '取消') : null)].filter(Boolean); }).flat()),
       (pk.dis || []).length || (pk.asm || []).length ? [h('div', {class:'sec-h', style:'margin-top:10px'}, h('h2', {text:(B ? '這次合併揀貨的' : '這張單據的') + ((pk.dis || []).length && (pk.asm || []).length ? '拆解、組裝' : ((pk.asm || []).length ? '組裝' : '拆解')) + '補貨'})), h('div', {class:'panel', 'aria-label':'拆解組裝紀錄'},
         (pk.dis || []).map(x => h('div', {class:'row'}, h('span', null, h('b', {text:'拆 ' + num(x.n) + '「' + x.fname + '」→ ' + num(x.yield) + '（補 ' + x.item + '）'}), h('br'), h('small', {text:x.no + (x.skipped ? '　略過掃描' : '')})), h('small', {text:hmOf(x.t)}))),
@@ -16014,7 +16065,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fn';
+const APP_VERSION = '2026.10.11-fq';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -18233,6 +18284,43 @@ function pdfPages(ds, opt){
     return txt.slice(0, lo) + '…';
   };
   for (const sec of ds.sections){
+    if (sec.groups === 2 && sec.cols.length){
+      /* -fp：同一份清單排成左右兩欄（每欄都有 sec.cols 的全部欄位）。一頁裡先排滿左欄、再排右欄，下一頁接著排，照順序讀；最後一頁左右平均 */
+      const gap = 30, gw = (usable - gap) / 2, pad = 10, mc2 = document.createElement('canvas').getContext('2d'), x1 = M, x2 = M + gw + gap, rows2 = sec.rows, n2 = rows2.length, lim = H - M - 40;
+      let wd = sec.cols.map((col, i) => { mc2.font = font(fs, true); let w = mc2.measureText(col.label).width; mc2.font = font(fs); for (const rw of rows2.slice(0, 400)) w = Math.max(w, mc2.measureText(fmtCell(rw[i], col)).width); return Math.min(w + pad * 2, gw * 0.6); });
+      /* 欄寬：放得下就照比例放大；放不下，短的欄（產品編號）維持原寬，只把太長的欄縮到同一個上限（名稱、架位尾巴用「…」省略） */
+      { const tot = wd.reduce((a, b) => a + b, 0);
+        if (tot > 0 && tot <= gw){ const k = gw / tot; wd = wd.map(v => v * k); }
+        else if (tot > gw){ let lo = 0, hi = Math.max(...wd); for (let it = 0; it < 40; it++){ const t = (lo + hi) / 2; if (wd.reduce((a, v) => a + Math.min(v, t), 0) > gw) hi = t; else lo = t; } wd = wd.map(v => Math.min(v, lo)); } }
+      const headG = x0g => { c.fillStyle = '#dce6ee'; c.fillRect(x0g, y, gw, headH); c.fillStyle = '#111'; c.font = font(fs, true); c.textBaseline = 'middle'; let x = x0g; sec.cols.forEach((col, i) => { c.textAlign = 'center'; c.fillText(fit(c, col.label, wd[i] - 8), x + wd[i] / 2, y + headH / 2); x += wd[i]; }); c.textAlign = 'left'; };
+      if (ds.sections.length > 1){
+        if (y + headH * 3 + rowH * 2 > lim) c = newPage();
+        c.fillStyle = '#123'; c.font = font(Math.round(fs * 1.15), true); c.textBaseline = 'top'; c.textAlign = 'left'; c.fillText(sec.name || '', x1, y); y += Math.round(fs * 1.8);
+      }
+      if (!n2){
+        headG(x1); y += headH; c.fillStyle = '#777'; c.font = font(fs); c.textBaseline = 'middle'; c.fillText('（沒有資料）', x1 + pad, y + rowH / 2); y += rowH;
+      }
+      let at = 0;
+      while (at < n2){
+        if (y + headH + rowH * 2 > lim) c = newPage();
+        headG(x1); headG(x2); y += headH;
+        const m2 = Math.max(1, Math.floor((lim - y) / rowH)), take = Math.min(n2 - at, 2 * m2), L = Math.ceil(take / 2);
+        for (let r = 0; r < L; r++){
+          const yy = y + r * rowH;
+          for (const [x0g, k] of [[x1, at + r], [x2, at + L + r]]){
+            if (k >= at + take) continue;
+            if (r % 2){ c.fillStyle = '#f6f8fa'; c.fillRect(x0g, yy, gw, rowH); }
+            c.strokeStyle = '#d5dbe1'; c.lineWidth = 1; c.beginPath(); c.moveTo(x0g, yy + rowH); c.lineTo(x0g + gw, yy + rowH); c.stroke();
+            c.fillStyle = '#111'; c.font = font(fs); c.textBaseline = 'middle'; let x = x0g;
+            sec.cols.forEach((col, i) => { const t = fit(c, fmtCell(rows2[k][i], col), wd[i] - pad * 2); if (isNumType(col)){ c.textAlign = 'right'; c.fillText(t, x + wd[i] - pad, yy + rowH / 2); } else { c.textAlign = 'left'; c.fillText(t, x + pad, yy + rowH / 2); } x += wd[i]; });
+            c.textAlign = 'left';
+          }
+        }
+        y += L * rowH; at += take;
+      }
+      y += Math.round(fs * 1.4);
+      continue;
+    }
     const pad = 10, mc = document.createElement('canvas').getContext('2d'); mc.font = font(fs);
     let widths = sec.cols.map((col, i) => {
       mc.font = font(fs, true); let w = mc.measureText(col.label).width;
@@ -18319,19 +18407,21 @@ function openExport(ds0){
   if (!ds0 || !ds0.sections || !ds0.sections.length) return toast('沒有可匯出的資料');
   /* -fi：ds.alts＝[{name, ds}]：同一個查詢可以換的其他報表格式（應收查詢的「現金及支票收款表」）；視窗最上面多「報表格式」 */
   let ds = ds0; const alts = (ds0.alts || []).filter(a => a && a.ds && a.ds.sections && a.ds.sections.length), fmts = [{name:ds0.fmtName || ds0.title, ds:ds0}, ...alts];
-  const st = {fmt:'xlsx', landscape:ds.landscape === undefined ? true : !!ds.landscape, fs:22, inc:{}};
+  const st = {fmt:'xlsx', landscape:ds.landscape === undefined ? true : !!ds.landscape, fs:ds.fs || 22, inc:{}};
+  /* -fp：ds.hints = {pdf, xlsx, csv}：選到那種檔案格式時，多顯示一段說明（例：產品架位表的 PDF 排成左右兩欄） */
+  const hintBox = h('div'), paintHint = () => setKids(hintBox, ds.hints && ds.hints[st.fmt] ? h('p', {class:'hint', 'aria-label':'格式說明', text:ds.hints[st.fmt]}) : null);
   const sh = sheet({title:'匯出查詢結果'});
   const opts = h('div');
   const chips = h('div', {class:'chips', style:'padding-top:0'}, [['xlsx', 'Excel（.xlsx）'], ['pdf', 'PDF'], ['csv', 'CSV']].filter(([k]) => !(ds0.noPdf && k === 'pdf')).map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.fmt === k, onclick:e => { st.fmt = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); paintOpts(); }}, t)));
-  const paintOpts = () => setKids(opts, st.fmt === 'pdf' ? h('div', null,
+  const paintOpts = () => { paintHint(); setKids(opts, st.fmt === 'pdf' ? h('div', null,
     h('div', {class:'f'}, h('label', {text:'紙張方向（A4）'}), h('div', {class:'chips', style:'padding-top:0'}, [[true, '橫式'], [false, '直式']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.landscape === k, onclick:e => { st.landscape = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); }}, t)))),
     h('div', {class:'f'}, h('label', {text:'字級'}), h('div', {class:'chips', style:'padding-top:0'}, [[18, '小'], [22, '中'], [27, '大']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.fs === k, onclick:e => { st.fs = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); }}, t)))),
-    h('p', {class:'hint', text:'PDF 每頁是排好版的圖片，可以直接列印或傳送，但文字無法選取複製；需要再編輯請匯出 Excel。'})) : (st.fmt === 'xlsx' ? h('p', {class:'hint', text:'Excel 檔保留數字格式，可篩選、可排序；多個表會分成不同工作表。'}) : h('p', {class:'hint', text:'CSV 是純文字檔（含中文，可用 Excel 開啟）。'})));
+    h('p', {class:'hint', text:'PDF 每頁是排好版的圖片，可以直接列印或傳送，但文字無法選取複製；需要再編輯請匯出 Excel。'})) : (st.fmt === 'xlsx' ? h('p', {class:'hint', text:'Excel 檔保留數字格式，可篩選、可排序；多個表會分成不同工作表。'}) : h('p', {class:'hint', text:'CSV 是純文字檔（含中文，可用 Excel 開啟）。'}))); };
   const headBox = h('div'), optBox = h('div'), fmtBox = h('div');
   const paintInfo = () => { const main = ds.sections.filter(s => !s.opt), optS = ds.sections.filter(s => s.opt), rowsN = main.reduce((a, s) => a + s.rows.length, 0), colsN = Math.max(...main.map(s => s.cols.length));
     setKids(headBox, h('div', {class:'panel pad', style:'margin-bottom:14px'}, h('b', {text:ds.title}), ds.sub ? h('div', null, h('small', {text:ds.sub})) : null, h('small', {text:'共 ' + rowsN + ' 列 × ' + colsN + ' 欄' + (ds.sections.length > 1 ? '，' + ds.sections.length + ' 個表' : '')})));
     setKids(optBox, optS.map(o2 => h('label', {class:'check'}, h('input', {type:'checkbox', 'aria-label':'含' + o2.name, onchange:e => { st.inc[o2.name] = e.target.checked; }}), '一併匯出「' + o2.name + '」（' + o2.rows.length + ' 列）'))); };
-  const paintFmts = () => { if (!alts.length) return; setKids(fmtBox, h('div', {class:'f'}, h('label', {text:'報表格式'}), h('div', {class:'chips', style:'padding-top:0;flex-wrap:wrap'}, fmts.map(f => h('button', {class:'chip', 'aria-pressed':ds === f.ds, 'aria-label':'報表格式 ' + f.name, onclick:() => { ds = f.ds; st.inc = {}; st.landscape = ds.landscape === undefined ? true : !!ds.landscape; paintFmts(); paintInfo(); paintOpts(); }}, f.name))))); };
+  const paintFmts = () => { if (!alts.length) return; setKids(fmtBox, h('div', {class:'f'}, h('label', {text:ds0.altLabel || '報表格式'}), h('div', {class:'chips', style:'padding-top:0;flex-wrap:wrap'}, fmts.map(f => h('button', {class:'chip', 'aria-pressed':ds === f.ds, 'aria-label':(ds0.altLabel || '報表格式') + ' ' + f.name, onclick:() => { ds = f.ds; st.inc = {}; st.landscape = ds.landscape === undefined ? true : !!ds.landscape; paintFmts(); paintInfo(); paintOpts(); }}, f.name))))); };
   paintFmts(); paintInfo(); paintOpts();
   const btn = h('button', {class:'btn grow', onclick:async () => {
     btn.disabled = true; const old = btn.textContent; btn.textContent = '產生中…';
@@ -18347,7 +18437,7 @@ function openExport(ds0){
     } catch (e) { console.error(e); toast('產生檔案失敗：' + ((e && e.message) || e)); }
     btn.disabled = false; btn.textContent = old;
   }}, '匯出');
-  put(sh.bodyEl, fmtBox, headBox, h('div', {class:'f'}, h('label', {text:'檔案格式'}), chips), ds0.noPdf ? h('p', {class:'hint', 'aria-label':'不提供PDF說明', text:'這張表的欄位很多，PDF 會把文字截斷，所以沒有 PDF；要紙本請回到維護表畫面按「列印」（A4 橫式、文字自動換行）。'}) : null, optBox, opts);
+  put(sh.bodyEl, fmtBox, headBox, h('div', {class:'f'}, h('label', {text:'檔案格式'}), chips), ds0.noPdf ? h('p', {class:'hint', 'aria-label':'不提供PDF說明', text:'這張表的欄位很多，PDF 會把文字截斷，所以沒有 PDF；要紙本請回到維護表畫面按「列印」（A4 橫式、文字自動換行）。'}) : null, optBox, opts, hintBox);
   sh.footEl.append(btn);
 }
 const exportBtn = getDs => see('export') ? h('button', {class:'btn ghost sm', onclick:() => openExport(getDs())}, icon('down'), '匯出') : null;
@@ -18733,16 +18823,25 @@ function planImport(text, mode, override, opt){
   return {items, skipped, issues, nNew, nUp, nSame, nWarn, nWh, nBc, nBcDel, nBcBlank, bcBlank, hasBc:idx.barcode >= 0, whCols:Object.keys(whIdx), cols, unknown, blocked};
 }
 /* -fl：產品架位表＝產品編號、產品名稱、架位資訊（只列啟用中的產品，依產品編號排序）。架位資訊＝主要架位（另有其他架位）；有多個倉庫時每個倉庫各列一段，和商品清單上看到的一樣 */
-const dsProductShelf = () => {
-  const list = activeProducts().sort(cmpSku), rows = list.map(p => [p.sku || '', p.name || '', shelfText(p)]), noShelf = rows.filter(r => !r[2]).length;
-  return {title:'產品架位表', fmtName:'產品架位表', sub:'共 ' + list.length + ' 項（啟用中的產品）　' + today() + (noShelf ? '　其中 ' + noShelf + ' 項還沒有設定架位' : ''), filename:'產品架位表', landscape:false,
-    sections:[{name:'產品架位表', cols:[{...XC('產品編號', 'text', 16), code:1}, XC('產品名稱', 'text', 34), XC('架位資訊', 'text', 36)], rows}]};
+/* -fp：wid 空白＝全部倉庫（有多個倉庫時，每個倉庫一段：「主倉庫：A-01　二倉：W-9」）；指定倉庫＝只列這個倉庫有架位、或有庫存的啟用產品，架位照揀貨看到的（這個倉庫沒填，沿用主倉庫的）。
+   欄位：產品編號、產品名稱、架位。PDF 排成左右兩欄（sec.groups = 2），Excel／CSV 是一份完整清單。 */
+const dsProductShelf = wid => {
+  const multi = multiWh(), one = !!(multi && wid && whList().some(w => w.id === wid));
+  const all = activeProducts().sort(cmpSku), list = one ? all.filter(p => shelfOwn(p, wid).length || stockAt(p.id, wid) > 0) : all;
+  const rows = list.map(p => [p.sku || '', p.name || '', one ? shelfListTxt(shelfAll(p, wid)) : shelfText(p)]), noShelf = rows.filter(r => !r[2]).length;
+  return {title:'產品架位表' + (one ? '（' + whName(wid) + '）' : ''), fmtName:one ? whName(wid) : (multi ? '全部倉庫' : '產品架位表'), altLabel:'倉庫別',
+    sub:(one ? '倉庫別：' + whName(wid) + '　' : '') + '共 ' + list.length + ' 項（' + (one ? '這個倉庫有架位或有庫存的啟用產品' : '啟用中的產品') + '）　' + today() + (noShelf ? '　其中 ' + noShelf + ' 項還沒有設定架位' : ''),
+    filename:'產品架位表' + (one ? '_' + whName(wid) : ''), landscape:false, fs:18,
+    hints:{pdf:'PDF 把清單排成左右兩欄（每欄都有：產品編號、產品名稱、架位）：先排滿左欄、再排右欄，一頁排滿換下一頁。名稱或架位太長時，尾巴會用「…」省略；要看完整文字請改選橫式、字級小，或匯出 Excel。', xlsx:'Excel 是一份完整清單（一列一個產品：產品編號、產品名稱、架位），可以篩選、排序。', csv:'CSV 是一份完整清單（一列一個產品）。'},
+    sections:[{name:'產品架位表', cols:[{...XC('產品編號', 'text', 16), code:1}, XC('產品名稱', 'text', 34), XC('架位', 'text', 36)], rows, groups:2}]};
 };
+/* 直接匯出用：有多個倉庫時，視窗裡多一排「倉庫別」（全部倉庫、各倉庫） */
+const dsProductShelfPick = () => { const d0 = dsProductShelf(''); return multiWh() ? {...d0, alts:whActive().map(w => ({name:w.name, ds:dsProductShelf(w.id)}))} : d0; };
 const dsProductMaster = () => {
   const list = Object.values(S.products).sort(cmpSku), sup = id => (S.partners[id] || {}).name || '', whs = multiWh() ? whActive() : [];
   const cols = [{...XC('料號', 'text', 14), code:1}, {...XC('條碼', 'text', 16), code:1}, XC('品名', 'text', 30), XC('分類', 'text', 12), XC('單位', 'text', 7), XC('每箱入數', 'number', 10), XC('進價', 'money', 11), XC('售價', 'money', 11), XC('安全庫存', 'number', 10), ...whs.map(w => XC('安全庫存（' + w.name + '）', 'number', 12)), XC('架位', 'text', 10), XC('標籤規格', 'text', 16), XC('產品規格尺寸（公分）', 'text', 20), XC('包裝尺寸（公分）', 'text', 20), XC('系列', 'text', 14), XC('供應商', 'text', 18), XC('最小採購量', 'number', 11), XC('進貨批量', 'number', 10), XC('材積（才）', 'number', 10), XC('採購來源', 'text', 10), XC('狀態', 'text', 8), XC('備註', 'text', 24), XC('目前庫存（參考）', 'number', 14)];
   const rows = list.map(p => [p.sku || '', p.barcode || '', p.name || '', p.category || '', p.unit || '', cartonOf(p) || null, Number(p.cost) || 0, Number(p.price) || 0, Number(p.safety) || 0, ...whs.map(w => whRuleOf(p, w.id).safety), p.shelf || '', p.labelSpec || '', dimCell(p.specL, p.specW, p.specH), dimCell(p.dimL, p.dimW, p.dimH), p.family || '', sup(p.supplierId), Number(p.moq) || 0, Number(p.lot) || 0, Number(p.volume) || 0, p.procSrc === 'make' ? '自行生產' : '國內採購', p.active === false ? '停用' : '啟用', p.note || '', stockOf(p.id)]);
-  return {title:'產品基本資料', sub:'共 ' + list.length + ' 項　' + today() + '　欄位和匯入相同：修改後直接匯入這個 Excel 檔（或存成 CSV 再匯入），就會依料號更新' + (whs.length ? '。「安全庫存（倉庫名稱）」是那個倉庫現在實際使用的數字：改了數字就是幫那個倉庫單獨設定，沒改的不會動，要改回沿用全公司的安全庫存請寫「沿用」' : ''), filename:'產品基本資料_' + today(), fmtName:'完整產品基本資料（可再匯入）', alts:[{name:'產品架位表（產品編號、名稱、架位）', ds:dsProductShelf()}], sections:[{name:'產品基本資料', cols, rows}]};
+  return {title:'產品基本資料', sub:'共 ' + list.length + ' 項　' + today() + '　欄位和匯入相同：修改後直接匯入這個 Excel 檔（或存成 CSV 再匯入），就會依料號更新' + (whs.length ? '。「安全庫存（倉庫名稱）」是那個倉庫現在實際使用的數字：改了數字就是幫那個倉庫單獨設定，沒改的不會動，要改回沿用全公司的安全庫存請寫「沿用」' : ''), filename:'產品基本資料_' + today(), fmtName:'完整產品基本資料（可再匯入）', alts:[{name:'產品架位表（產品編號、名稱、架位）', ds:dsProductShelf()}, ...(multiWh() ? whActive().map(w => ({name:'產品架位表：' + w.name, ds:dsProductShelf(w.id)})) : [])], sections:[{name:'產品基本資料', cols, rows}]};
 };
 /* ================= 資料匯入匯出（客戶、供應商、產品基本資料集中在一頁） ================= */
 function openDataHub(){
@@ -18759,6 +18858,7 @@ function openDataHub(){
       card('cust', '客戶資料', nCust, '位', '公司、聯絡人、三種地址、統編、付款方式、稅別、結帳日、客戶類別、負責營業所等。', () => openExport(dsCustomerMaster()), () => openPartnerImport('customer')),
       card('sup', '供應商資料', nSup, '家', '名稱、聯絡人、地址、統編、付款方式、匯款帳號等。', () => openExport(dsPartners('supplier')), () => openPartnerImport('supplier')),
       card('prod', '產品基本資料', nProd, '項', '料號、條碼、品名、分類、單位、每箱入數、進價、售價、安全庫存（有多個倉庫時，每個倉庫各一欄）、架位、產品規格尺寸、包裝尺寸、供應商、最小採購量、進貨批量、材積、採購來源、狀態、備註。匯出的 Excel 檔改好可以直接匯入；有同料號就更新，沒有就新增' + (S.isAdmin ? '。' : '（匯入只有管理員可以做）。'), () => openExport(dsProductMaster()), S.isAdmin ? openImport : null),
+      see('export') ? card('pshelf', '產品架位表', activeProducts().length, '項', '產品編號、產品名稱、架位三欄' + (multiWh() ? '，可以選倉庫別' : '') + '。PDF 排成左右兩欄，可以印出來貼在倉庫；Excel、CSV 是一份完整清單。只列啟用中的產品。', () => openExport(dsProductShelfPick()), null) : null,
       canShelf() && fxOn('shelfMgmt') ? card('shelf', '架位清單', Object.keys(S.shelves || {}).length, '個', '架位代碼、倉庫、備註、狀態（啟用／停用）。有同樣的架位就更新備註和狀態，沒有就新增。匯出檔裡的「商品數」「商品料號」只是參考，匯入時會忽略，商品放在哪個架位不會改變。', () => openExport(dsShelves()), () => openShelfImport()) : null,
       S.isAdmin ? h('div', {class:'panel pad', style:'margin-bottom:12px', 'aria-label':'資料區塊 價格策略'}, h('div', {style:'display:flex;justify-content:space-between;align-items:baseline;gap:8px'}, h('b', {class:'big', text:'價格策略'}), h('span', {class:'hint', text:Object.keys(S.prules).length + ' 條規則・' + Object.keys(S.promos || {}).length + ' 個組合／買送'})), h('p', {class:'hint', style:'margin:4px 0 10px', text:'價格規則（等級價、數量階梯、促銷期間、客戶專屬價）、組合優惠與買送贈品。匯入前會先預覽，確認後才寫入。'}), h('button', {class:'btn', style:'width:100%', 'aria-label':'價格策略匯入匯出', onclick:openPriceIO}, '價格策略匯入／匯出')) : null,
       S.isAdmin ? h('div', {class:'panel pad', 'aria-label':'資料區塊 備份'}, h('b', {text:'整份資料備份'}), h('p', {class:'hint', style:'margin:4px 0 10px', text:'包含單據、帳款、人事、設定的整份備份，用來保存或搬移資料；不是用來編輯的。'}), h('button', {class:'btn ghost', style:'width:100%', 'aria-label':'前往資料庫備份', onclick:() => { sh.forceClose(); openBackup(); }}, '前往資料庫備份')) : null);
