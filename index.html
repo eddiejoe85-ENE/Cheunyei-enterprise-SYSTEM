@@ -166,7 +166,7 @@ button.row:hover{background:var(--soft)}
 .mcat-sec .panel{margin-top:6px}.mcat-sec{margin-bottom:8px}
 .sec-h h2.mcat-title{display:flex;align-items:center;gap:10px;font-size:18px;color:var(--ink)}.sec-h h2.mcat-title .emo,.sec-h h2.mcat-title .i{flex:none}.sec-h .mcat-n{color:var(--ink3);font-size:13px}
 html[data-ui="laptop"] #app[data-tab="more"] .page.mcat-one{column-count:1;max-width:960px}
-html[data-ui="laptop"] #app[data-tab="more"] .page>.fav-sec,html[data-ui="laptop"] #app[data-tab="more"] .page>.todo-sec,html[data-ui="laptop"] #app[data-tab="more"] .page>.mhead{column-span:all}
+html[data-ui="laptop"] #app[data-tab="home"] .page>.fav-sec,html[data-ui="laptop"] #app[data-tab="more"] .page>.fav-sec,html[data-ui="laptop"] #app[data-tab="more"] .page>.todo-sec,html[data-ui="laptop"] #app[data-tab="more"] .page>.mhead{column-span:all}
 .msub{display:flex;align-items:center;gap:9px;min-height:38px;padding:8px 14px;font-size:14px;font-weight:800;line-height:1.35;color:var(--brand);background:var(--soft);letter-spacing:.04em;border-bottom:1px solid var(--line)}.msub::before{content:'';flex:none;width:4px;height:16px;border-radius:2px;background:var(--brand)}.panel>.msub:not(:first-child){border-top:1px solid var(--line)}
 .mtag{display:inline-block;max-width:100%;margin:5px 0 2px;padding:1px 9px;border-radius:6px;background:var(--brands);color:var(--brand);font-size:12.5px;font-weight:700;line-height:1.6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:top}.mtag-d{display:block;color:var(--ink3)}
 .fn-cat{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin-top:8px;overflow:hidden}.fn-h{display:flex;align-items:center;gap:8px;padding-left:12px}.fn-h>input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--brand)}
@@ -1170,8 +1170,8 @@ function orderRow(o){
 
 function pHome(){
   const page = h('div', {class:'wrap page'});
-  page.append(homeFavGrid());   // -dx：常用功能大圖示格放最上面
-  page.append(homeTodo());   // 待辦事項接著放：一登入就看得到
+  page.append(homeTodo());   // -fx：待辦事項放最上面：一登入就看得到
+  page.append(homeFavGrid());   // -dx：常用功能大圖示格接著放
   { const qp = quickPunchCard(); if (qp) page.append(qp); }
   { const dc = driverHomeCard(); if (dc) page.append(dc); }
   { const sb = salesBoard(); if (sb) page.append(sb); }
@@ -16233,7 +16233,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fw';
+const APP_VERSION = '2026.10.11-fx';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -16446,7 +16446,7 @@ function menuGroups(){
 function moreRefresh(page, inp){
   const sec = inp && inp.closest('.sec');
   if (!sec || !page.isConnected){ draw(); return; }
-  const hadTop = !!page.querySelector(':scope > .fav-sec'), wantTop = ['tablet', 'laptop'].includes(document.documentElement.dataset.ui) && !(S.ui.moreQ || '').trim();
+  const hadTop = !!page.querySelector(':scope > .fav-sec'), wantTop = moreTopOn(menuGroups(), (S.ui.moreQ || '').trim());
   const np = pMore(hadTop === wantTop), li = np.querySelector('label.search'), nsec = li && li.closest('.sec'), rest = [], tops = [];
   for (let n = nsec && nsec.previousElementSibling; n; n = n.previousElementSibling) tops.unshift(n);
   if (hadTop !== wantTop){ [...page.children].forEach(n => { if (n.classList.contains('fav-sec') || n.classList.contains('todo-sec')) n.remove(); }); sec.before(...tops); }
@@ -16456,15 +16456,18 @@ function moreRefresh(page, inp){
   for (let n = sec.nextElementSibling; n;){ const nx = n.nextElementSibling; n.remove(); n = nx; }
   page.append(...rest);
 }
+/* -fx：平板、電腦點了左邊某個分類（沒在搜尋）→ 只顯示那個分類；最上面的待辦事項、常用功能只在「全部功能」畫面才有 */
+const moreWide = () => ['tablet', 'laptop'].includes(document.documentElement.dataset.ui);
+const moreOneOf = (groups, q) => moreWide() && !q && S.ui.moreOpen ? (groups.find(([t, items]) => t === S.ui.moreOpen && items.some(i => i.ok !== false)) || null) : null;
+const moreTopOn = (groups, q) => moreWide() && !q && !moreOneOf(groups, q);
 function pMore(noTop){
   const page = h('div', {class:'wrap page'}), q = (S.ui.moreQ || '').trim().toLowerCase(), pins = menuPins();
   /* -fv：平板、電腦左邊點了某個分類（而且沒在搜尋），右側只顯示那個分類的細項功能；手機照舊用展開收合 */
-  const groups = menuGroups(), wideUi = ['tablet', 'laptop'].includes(document.documentElement.dataset.ui);
-  const one = wideUi && !q && S.ui.moreOpen ? groups.find(([t, items]) => t === S.ui.moreOpen && items.some(i => i.ok !== false)) : null;
+  const groups = menuGroups(), wideUi = moreWide(), one = moreOneOf(groups, q);
   if (one) page.classList.add('mcat-one');
   const oneN = one ? one[1].filter(i => i.ok !== false).length : 0;
   /* -fw：平板、電腦最上面放「常用功能」和「待辦事項」（和首頁同一份）；搜尋時收起，讓搜尋結果在上面 */
-  if (wideUi && !q && !noTop) page.append(homeFavGrid(true), homeTodo());
+  if (moreTopOn(groups, q) && !noTop) page.append(homeTodo(), homeFavGrid(true));
   page.append(h('div', {class:'sec mhead'}, h('div', {class:'sec-h'}, one ? h('h2', {class:'mcat-title', 'aria-label':'目前分類 ' + one[0]}, emoIcon(menuCatIcon(one[0])), one[0]) : h('h2', {text:'全部功能'}), one ? h('small', {class:'mcat-n', text:oneN + ' 項'}) : null), h('label', {class:'search'}, icon('search'), h('input', {type:'search', placeholder:'搜尋功能，例如：銷貨、考勤、票據', value:S.ui.moreQ || '', autocomplete:'off', 'data-k':'more-q', 'aria-label':'搜尋全部功能', oninput:e => { S.ui.moreQ = e.target.value; moreRefresh(page, e.target); }}))));
   const row = i => h('div', {class:'mwrap', style:'display:flex;align-items:stretch'}, h('button', {class:'row mrow', style:'flex:1;display:block;text-align:left;min-width:0', onclick:() => runMenu(i)}, h('b', {text:i.label}), i.desc ? h('br') : null, i.desc ? h('small', {class:'mdesc', text:i.desc}) : null), h('button', {class:'ic', 'aria-label':(pins.includes(i.label) ? '取消釘選 ' : '釘選 ') + i.label, title:pins.includes(i.label) ? '取消釘選' : '釘選到首頁', style:'align-self:center;color:' + (pins.includes(i.label) ? 'var(--low)' : 'var(--ink3)'), onclick:() => { togglePin(i.label); draw(); }}, pins.includes(i.label) ? '★' : '☆'));
   const flat = menuFlat(), by = l => flat.find(i => i.label === l);
