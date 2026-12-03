@@ -289,6 +289,17 @@ input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--brand);outli
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
+.cf{margin:8px 0}
+.cf-h{display:flex;align-items:center;gap:8px;width:100%;min-height:42px;padding:6px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;font-size:14px;color:var(--ink);text-align:left;cursor:pointer}
+.cf-h[aria-expanded="true"]{border-color:var(--brand)}
+.cf-l{flex:none;color:var(--ink3)}
+.cf-s{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}
+.cf-s.on{color:var(--brand)}
+.cf-n{margin-left:auto;flex:none;color:var(--ink3);font-size:12px}
+.cf-c{flex:none;width:16px;text-align:center;color:var(--ink3);font-size:15px}
+.chips.cf-b{flex-wrap:wrap;overflow-x:visible;padding:8px 0 2px}
+.chips.cf-b.long{max-height:38vh;overflow-y:auto}
+.cf-b[hidden]{display:none}
 html[data-ui="laptop"] .chips{flex-wrap:wrap;overflow-x:visible}
 .chip{flex:none;padding:6px 13px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:13.5px}
 .chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
@@ -1288,12 +1299,11 @@ function pInv(){
     h('label', {class:'search'}, icon('search'),
       h('input', {type:'search', placeholder:'搜尋料號或品名', value:S.ui.invQ, autocomplete:'off', 'data-k':'inv-q', 'aria-label':'搜尋商品',
         oninput:e => { S.ui.invQ = e.target.value; fill(); }})),
-    multiWh() ? h('div', {class:'chips', style:'padding-bottom:0'}, [['', '全部倉庫'], ...whActive().map(w => [w.id, w.name + (rw && w.id === rw.id ? '（本區主要）' : '')])].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':S.ui.invWh === k, onclick:() => { S.ui.invWh = k; draw(); }}, t))) : null,
+    multiWh() ? chipFold('inv.wh', '倉庫', [['', '全部倉庫'], ...whActive().map(w => [w.id, w.name + (rw && w.id === rw.id ? '（本區主要）' : '')])], S.ui.invWh || '', v => { S.ui.invWh = v; draw(); }) : null,
     multiWh() && S.ui.invWh ? h('label', {class:'check', style:'margin:2px 0 6px'}, h('input', {type:'checkbox', checked:!!S.ui.invAllItems, 'aria-label':'含沒有庫存的商品', onchange:e => { S.ui.invAllItems = e.target.checked; draw(); }}), '也列出這個倉庫沒有庫存、也沒設安全庫存的商品') : null,
     h('div', {class:'chips'}, [['', '全部'], ['low', '偏低'], ['zero', '缺貨'], ['off', '停用']].map(([k, t]) =>
       h('button', {class:'chip', 'aria-pressed':S.ui.invLvl === k, onclick:() => { S.ui.invLvl = k; draw(); }}, t))),
-    S.d.cats.length ? h('div', {class:'chips', style:'padding-top:0'}, [['', '所有分類'], ...S.d.cats.map(c => [c, c])].map(([k, t]) =>
-      h('button', {class:'chip', 'aria-pressed':S.ui.invCat === k, onclick:() => { S.ui.invCat = k; draw(); }}, t))) : null,
+    S.d.cats.length ? chipFold('inv.cat', '分類', [['', '所有分類'], ...S.d.cats.map(c => [c, c])], S.ui.invCat || '', v => { S.ui.invCat = v; draw(); }) : null,
     h('div', {style:'height:8px'}), box));
   fill();
   return page;
@@ -15910,6 +15920,25 @@ const taxOptText = p => (TAXOPTS.find(([k]) => k === taxOptOf(p)) || [0, '應稅
 /* ---- 客戶管理 ---- */
 function openCustomerMgmt(){ openPartnerMgmt('customer'); }
 function openSupplierMgmt(){ openPartnerMgmt('supplier'); }
+/* -fy：篩選按鈕列，標題列有箭頭可以展開／收起。選項多（超過 8 個）預設收起、標題上顯示目前選的；
+   選項多的列選了一個之後自動收起。opts：[[值, 文字], …]（第一個是「全部」）；cur：目前選的值；pick(值)：選了之後做的事。
+   真正的選項少於 3 個（或 o.inline）：不用折疊，原樣一排。展開／收起記在 S.ui.cf[key]（整頁重畫也記得）。 */
+function chipFold(key, label, opts, cur, pick, o){
+  o = o || {};
+  const st = S.ui.cf || (S.ui.cf = {}), real = opts.length - 1, long = real > 8, all = opts[0][0], btns = [];
+  const txtOf = v => (opts.find(x => x[0] === v) || opts[0])[1];
+  let sync = () => {}, paintOpen = () => {};
+  const mkChip = ([v, t]) => { const b = h('button', {class:'chip', 'aria-pressed':cur === v, onclick:() => { cur = v; btns.forEach(x => x.b.setAttribute('aria-pressed', String(x.v === v))); sync(); if (long){ st[key] = false; paintOpen(); } pick(v); }}, t); btns.push({b, v}); return b; };
+  if (o.inline || real < 3) return h('div', {class:'chips', style:'padding-top:0'}, h('small', {style:'align-self:center;color:var(--ink3)', text:label}), ...opts.map(mkChip));
+  const isOpen = () => typeof st[key] === 'boolean' ? st[key] : !long;
+  const sum = h('span', {class:'cf-s'}), chev = h('span', {class:'cf-c', 'aria-hidden':'true'});
+  const head = h('button', {class:'cf-h', 'aria-label':'篩選 ' + label, onclick:() => { st[key] = !isOpen(); paintOpen(); }}, h('span', {class:'cf-l', text:label}), sum, h('span', {class:'cf-n', text:real + ' 項'}), chev);
+  const body = h('div', {class:'chips cf-b' + (long ? ' long' : ''), 'aria-label':label + '選項'}, ...opts.map(mkChip));
+  sync = () => { sum.textContent = txtOf(cur); sum.classList.toggle('on', cur !== all); };
+  paintOpen = () => { const on = isOpen(); body.hidden = !on; head.setAttribute('aria-expanded', String(on)); chev.textContent = on ? '▴' : '▾'; };
+  sync(); paintOpen();
+  return h('div', {class:'cf', 'data-cf':key}, head, body);
+}
 function openPartnerMgmt(type){
   if (!fxGate(type === 'customer' ? 'customers' : 'suppliers')) return;
   const isCust = type === 'customer', U = isCust ? S.ui.cm : S.ui.sm;
@@ -15926,8 +15955,7 @@ function openPartnerMgmt(type){
           h('small', {text:[p.region, p.salesRep ? '業務 ' + p.salesRep : '', levelOf(p) + (p.custCat ? '（' + p.custCat + '）' : ''), termText(p)].filter(Boolean).join('　')})),
         h('span', {class:'right'}, h('b', {text:money(S.d.bal[p.id] || 0)}), h('br'), h('small', {text:isCust ? '應收' : '應付'}))))) : h('div', {class:'panel empty', text:all.length ? '沒有符合的' + PLABEL[type] : '還沒有' + PLABEL[type] + '資料'}));
     };
-    const group = (label, key, vals) => vals.length ? h('div', {class:'chips', style:'padding-top:0'}, h('small', {style:'align-self:center;color:var(--ink3)', text:label}),
-      ...[['', '全部'], ...vals.map(v => [v, v])].map(([v, t]) => h('button', {class:'chip', 'aria-pressed':U[key] === v, onclick:e => { U[key] = v; [...e.target.parentElement.querySelectorAll('.chip')].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); fill(); }}, t))) : null;
+    const group = (label, key, vals) => vals.length ? chipFold('pm.' + type + '.' + key, label, [['', '全部'], ...vals.map(v => [v, v])], String(U[key] || ''), v => { U[key] = v; fill(); }) : null;
     const search = h('label', {class:'search'}, icon('search'), h('input', {type:'search', placeholder:'搜尋編號、名稱、電話、聯絡人、Email、統編', value:U.q, autocomplete:'off', 'aria-label':'搜尋' + PLABEL[type], oninput:e => { U.q = e.target.value; fill(); }}));
     const body = h('div', null, h('div', {class:'panel ledger'}, h('div', {class:'row'}, h('span', {text:PLABEL[type] + '數'}), h('b', {text:all.length})), h('div', {class:'row'}, h('span', {text:isCust ? '應收帳款合計' : '應付帳款合計'}), h('b', {text:money(r2(all.reduce((a, p) => a + (S.d.bal[p.id] || 0), 0)))}))),
       h('div', {style:'height:8px'}), search, isCust ? group('等級', 'level', uniq('level')) : null, isCust ? group('業務', 'sales', uniq('salesRep')) : null, group('地區', 'region', uniq('region')), all.some(p => p.suspended) ? group('往來', 'susp', ['暫停往來']) : null, listBox);
@@ -16233,7 +16261,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fx';
+const APP_VERSION = '2026.10.11-fy';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
