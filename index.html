@@ -6320,6 +6320,7 @@ function pVeh(){
   const page = h('div', {class:'wrap page'}), list = vehActive(), due = vehDueList();
   page.append(h('div', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:'車輛'}),
     h('div', {class:'btns'}, exportBtn(dsVehicles),
+      h('button', {class:'btn ghost sm', 'aria-label':'加油統計表', onclick:() => openFuelStats()}, '加油統計表'),
       see('report') || can('vehicle') ? h('button', {class:'btn ghost sm', 'aria-label':'行車記錄', onclick:() => openGpsLogs()}, '行車記錄') : null,
       S.isAdmin ? h('button', {class:'btn ghost sm', 'aria-label':'設定定位網址', onclick:openGpsSettings}, '定位網址') : null,
       fxOn('fuelCards') ? h('button', {class:'btn ghost sm', onclick:openFuelCards}, '儲值卡') : null,
@@ -6356,6 +6357,135 @@ function dsVehicles(){
       {name:'加油與儲值紀錄', opt:true, cols:[XC('車牌', 'text', 12), XC('日期', 'text', 12), XC('類型', 'text', 8), XC('駕駛', 'text', 10), XC('里程', 'qty', 10), XC('公升', 'qty', 10), XC('金額', 'money', 10), XC('加油站', 'text', 14)], rows:det},
       {name:'保養紀錄', opt:true, cols:[XC('車牌', 'text', 12), XC('日期', 'text', 12), XC('項目', 'text', 20), XC('費用', 'money', 10), XC('保養廠', 'text', 14), XC('當時里程', 'qty', 10), XC('下次日期', 'text', 12), XC('下次里程', 'qty', 10), XC('記入零用金', 'text', 22)], rows:md}]};
 }
+
+/* ================= -fz：加油統計表（每台車的總行駛里程、油耗、每月加油金額） =================
+   只算「加油」紀錄（儲值、餘額校正不算）。兩次「有填里程」的加油之間：行駛里程＝後一次里程－前一次里程，
+   加油量＝後一次加滿的公升數（假設每次都加滿）；油耗＝行駛里程 ÷ 加油量；這一趟算在後一次加油的那一個月。
+   金額、加油量照每一筆單據上的日期算；沒填里程或公升數的紀錄只算金額，不放進油耗。 */
+const fuelIsFuel = f => f.type !== 'topup' && f.type !== 'adjust';
+function fuelCalcVeh(id){
+  const recs = [], legs = [], anom = [], noOdo = [];
+  let base = null, accL = 0, accA = 0, accOk = true;
+  for (const f of vehFuelLogs(id)){
+    if (!fuelIsFuel(f)) continue;
+    const odo = Number(f.odo) || 0, L = Number(f.liters) || 0, A = Number(f.amount) || 0, date = String(f.date || '');
+    recs.push({date, L, A});
+    if (!odo){ noOdo.push(date); if (base !== null){ accL += L; accA += A; if (!(L > 0)) accOk = false; } continue; }
+    if (base === null){ base = odo; accL = 0; accA = 0; accOk = true; continue; }
+    accL += L; accA += A; if (!(L > 0)) accOk = false;
+    const km = odo - base;
+    if (km > 0){ legs.push({date, km, L:accL, A:accA, ok:accOk}); base = odo; accL = 0; accA = 0; accOk = true; }
+    else anom.push(date);
+  }
+  return {recs, legs, anom, noOdo};
+}
+function fuelStatCalc(year){
+  year = /^\d{4}$/.test(String(year || '')) ? String(year) : '';
+  const inP = d => !year || String(d || '').slice(0, 4) === year, ymOf = d => String(d || '').slice(0, 7);
+  const ids = new Set(vehActive().map(v => v.id));
+  for (const f of Object.values(S.fuellogs)) if (fuelIsFuel(f) && inP(f.date) && S.vehicles[f.vehicleId]) ids.add(f.vehicleId);
+  const zero = () => ({n:0, L:0, LA:0, A:0, km:0, kmC:0, LC:0, legA:0});
+  const add = (o, r) => { o.n += r.n; o.L += r.L; o.LA += r.LA; o.A += r.A; o.km += r.km; o.kmC += r.kmC; o.LC += r.LC; o.legA += r.legA; };
+  const monTot = {}, monKeys = new Set(), vehs = [];
+  const list = [...ids].map(id => S.vehicles[id]).filter(Boolean).sort((a, b) => (a.plate || '').localeCompare(b.plate || '', 'zh-TW'));
+  let topup = 0;
+  for (const v of list){
+    const c = fuelCalcVeh(v.id), o = zero(), mon = {}, M = d => mon[ymOf(d)] || (mon[ymOf(d)] = zero());
+    for (const r of c.recs){
+      if (!inP(r.date)) continue;
+      const m = M(r.date); m.n++; m.L += r.L; m.A += r.A; if (r.L > 0) m.LA += r.A;
+    }
+    for (const g of c.legs){
+      if (!inP(g.date)) continue;
+      const m = M(g.date); m.km += g.km; m.legA += g.A; if (g.ok && g.L > 0){ m.kmC += g.km; m.LC += g.L; }
+    }
+    for (const k of Object.keys(mon)){ add(o, mon[k]); monKeys.add(k); monTot[k] = monTot[k] || zero(); add(monTot[k], mon[k]); }
+    for (const f of vehFuelLogs(v.id)) if (f.type === 'topup' && inP(f.date)) topup += Number(f.amount) || 0;
+    const anom = c.anom.filter(inP), noOdo = c.noOdo.filter(inP);
+    if (!o.n && v.active === false) continue;
+    vehs.push({v, id:v.id, label:vehLabel(v), plate:v.plate || '', odo:vehOdo(v.id), mon, anom, noOdo, ...fin(o)});
+  }
+  for (const k of Object.keys(monTot)) Object.assign(monTot[k], fin(monTot[k]));
+  const all = zero(); for (const x of vehs) add(all, x);
+  const months = year ? Array.from({length:12}, (_, i) => year + '-' + String(i + 1).padStart(2, '0')) : [...monKeys].sort();
+  return {year, months, vehs, tot:fin(all), monTot, topup:r2(topup), n:all.n};
+  function fin(o){ return {...o, kml:o.LC > 0 ? o.kmC / o.LC : null, perKm:o.km > 0 ? o.legA / o.km : null, unit:o.L > 0 && o.LA > 0 ? o.LA / o.L : null}; }
+}
+const fuelMetrics = [['A', '加油金額'], ['km', '行駛里程'], ['L', '加油量'], ['kml', '油耗']];
+function fuelMetricOf(o, k){ return !o ? null : (k === 'kml' ? (o.LC > 0 ? o.kmC / o.LC : null) : o[k]); }
+function dsFuelStats(q, metrics){
+  const f1 = v => v == null ? '' : Number(v).toFixed(1), f2 = v => v == null ? '' : Number(v).toFixed(2), ml = k => q.year ? Number(k.slice(5)) + '月' : k;
+  const ov = {name:'各車總覽', cols:[XC('車牌', 'text', 12), XC('名稱', 'text', 16), XC('行駛里程（km）', 'qty', 13), XC('油耗（km/L）', 'text', 12), XC('加油金額', 'money', 12), XC('加油量（L）', 'qty', 12), XC('加油次數', 'int', 9), XC('每公里油費', 'text', 11), XC('每公升均價', 'text', 11), XC('目前里程', 'qty', 11)],
+    rows:[...q.vehs.map(x => [x.plate, x.v.name || '', r2(x.km), f1(x.kml), r2(x.A), r2(x.L), x.n, f2(x.perKm), f2(x.unit), x.odo || null]),
+      ['合計', '', r2(q.tot.km), f1(q.tot.kml), r2(q.tot.A), r2(q.tot.L), q.tot.n, f2(q.tot.perKm), f2(q.tot.unit), null]]};
+  const mSec = (name, k, type, opt) => ({name, opt, cols:[XC('月份', 'text', 10), ...q.vehs.map(x => XC(x.plate, type, 12)), XC('合計', type, 12)],
+    rows:[...q.months.map(m => [ml(m), ...q.vehs.map(x => { const v = fuelMetricOf(x.mon[m], k); return k === 'kml' ? f1(v) : (v ? r2(v) : null); }), (() => { const v = fuelMetricOf(q.monTot[m], k); return k === 'kml' ? f1(v) : (v ? r2(v) : null); })()]),
+      ['全期合計', ...q.vehs.map(x => { const v = fuelMetricOf(x, k); return k === 'kml' ? f1(v) : (v ? r2(v) : null); }), (() => { const v = fuelMetricOf(q.tot, k); return k === 'kml' ? f1(v) : (v ? r2(v) : null); })()]]});
+  return {title:'加油統計表　' + (q.year ? q.year + ' 年' : '全部年度'), filename:'加油統計表_' + (q.year || '全部'), landscape:true,
+    sub:'加油金額 ' + money(q.tot.A) + '　行駛里程 ' + num(r2(q.tot.km)) + ' km　平均油耗 ' + (q.tot.kml ? q.tot.kml.toFixed(1) + ' km/L' : '–') + '　只算加油紀錄（儲值不算）、油耗以每次加滿計算　' + today(),
+    sections:[ov, mSec('每月加油金額', 'A', 'money', false), mSec('每月行駛里程', 'km', 'qty', true), mSec('每月加油量', 'L', 'qty', true), mSec('每月油耗', 'kml', 'text', true)]};
+}
+function openFuelStats(opt){
+  opt = opt || {};
+  const now = today(), latest = Object.values(S.fuellogs).filter(f => fuelIsFuel(f) && /^\d{4}/.test(f.date || '')).map(f => f.date.slice(0, 4)).sort().pop();
+  const st = {year:opt.year !== undefined ? String(opt.year) : (latest || now.slice(0, 4)), metric:opt.metric || 'A'};
+  const sh = sheet({title:'加油統計表', wide:{key:'fuelstat', on:true}}), box = h('div');
+  const years = () => { const y = new Set([now.slice(0, 4)]); if (st.year) y.add(st.year); for (const f of Object.values(S.fuellogs)){ const x = String(f.date || '').slice(0, 4); if (fuelIsFuel(f) && /^\d{4}$/.test(x)) y.add(x); } return [...[...y].sort(), '']; };
+  const N = (v, d, mn) => v == null || v === 0 || !isFinite(v) ? '–' : Number(v).toLocaleString('zh-TW', {minimumFractionDigits:mn || 0, maximumFractionDigits:d == null ? 0 : d});
+  const NA = v => N(v, S.set.intAmt === false ? 2 : 0);
+  const TD = 'padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums';
+  const FC = ';position:sticky;left:0;z-index:1;text-align:left;white-space:normal;min-width:84px;max-width:132px;border-right:1px solid var(--line)';
+  const nameTd = (t, o) => { o = o || {}; return h('td', {style:TD + FC + ';background:' + (o.bg || 'var(--panel)') + (o.bold ? ';font-weight:800' : ''), text:t}); };
+  const numTd = (t, o) => { o = o || {}; return h('td', {style:TD + (o.bold ? ';font-weight:800' : '') + (o.bg ? ';background:' + o.bg : '') + (t === '–' ? ';color:var(--ink3)' : '')}, t); };
+  const thS = (t, first) => h('th', {style:TD + (first ? FC : '') + ';background:var(--soft);font-weight:700;' + (first ? '' : 'text-align:center'), text:t});
+  const fmtOf = (k, o) => { const v = fuelMetricOf(o, k); return k === 'A' ? NA(v) : k === 'kml' ? N(v, 1, 1) : N(v, 1); };
+  const paint = () => {
+    const q = fuelStatCalc(st.year), ys = years(), yi = ys.indexOf(st.year), SOFT = 'var(--soft)';
+    const yearBar = h('div', {style:'display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:8px'},
+      h('button', {class:'btn ghost sm', 'aria-label':'上一年', disabled:yi <= 0, onclick:() => { st.year = ys[yi - 1]; paint(); }}, '‹'),
+      (() => { const sel = h('select', {class:'in', style:'width:auto;min-width:120px;text-align:center', 'aria-label':'年度', onchange:e => { st.year = e.target.value; paint(); }}, ...ys.map(y => h('option', {value:y, text:y ? y + ' 年' : '全部年度'}))); sel.value = st.year; return sel; })(),
+      h('button', {class:'btn ghost sm', 'aria-label':'下一年', disabled:yi >= ys.length - 1, onclick:() => { st.year = ys[yi + 1]; paint(); }}, '›'),
+      exportBtn(() => dsFuelStats(fuelStatCalc(st.year))));
+    const period = q.year ? q.year + ' 年' : '全部年度';
+    if (!q.n){
+      setKids(box, yearBar, h('div', {class:'panel empty', 'aria-label':'加油統計表', text:period + '沒有加油紀錄' + (q.topup ? '（只有儲值 ' + money(q.topup) + '）' : '')}));
+      return;
+    }
+    const sum = h('div', {class:'panel ledger', 'aria-label':'加油摘要', style:'margin-bottom:10px'},
+      h('div', {class:'row'}, h('span', {text:period + '加油金額（' + q.tot.n + ' 次）'}), h('b', {text:money(r2(q.tot.A))})),
+      h('div', {class:'row'}, h('span', {text:'行駛里程'}), h('span', {text:N(q.tot.km, 1) + ' km'})),
+      h('div', {class:'row'}, h('span', {text:'平均油耗'}), h('span', {text:q.tot.kml ? q.tot.kml.toFixed(1) + ' km/L' : '–'})),
+      q.topup ? h('div', {class:'row'}, h('span', {text:'期間儲值（不算在加油金額）'}), h('span', {text:money(q.topup)})) : null);
+    const link = x => h('td', {style:TD + FC + ';background:var(--panel)'}, h('button', {style:'background:none;border:0;padding:8px 0;font:inherit;font-weight:700;color:var(--brand);text-align:left;cursor:pointer;text-decoration:underline', 'aria-label':'看車輛 ' + x.label, onclick:() => openVehicle(x.id)}, x.plate || x.label));
+    const ovHead = ['行駛里程（km）', '油耗（km/L）', '加油金額', '加油量（L）', '加油次數', '每公里油費', '每公升均價', '目前里程'];
+    const ovRow = (x, tot) => [N(x.km, 1), N(x.kml, 1, 1), NA(x.A), N(x.L, 1), N(x.n), N(x.perKm, 2, 2), N(x.unit, 2, 2), tot ? '–' : N(x.odo)];
+    const ovTbl = h('table', {style:'border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%'},
+      h('thead', null, h('tr', null, thS('車號', true), ...ovHead.map(t => thS(t)))),
+      h('tbody', null, ...q.vehs.map(x => h('tr', {'aria-label':'油耗統計 ' + x.plate}, link(x), ...ovRow(x).map(t => numTd(t)))),
+        h('tr', {'aria-label':'油耗統計 合計'}, nameTd('合計', {bg:SOFT, bold:true}), ...ovRow(q.tot, true).map(t => numTd(t, {bold:true, bg:SOFT})))));
+    const M = st.metric, mTxt = fuelMetrics.find(m => m[0] === M)[1], ml = k => q.year ? Number(k.slice(5)) + '月' : k;
+    const chips = h('div', {class:'chips', style:'padding:0 0 8px', 'aria-label':'每月統計項目'}, fuelMetrics.map(([k, t]) => h('button', {class:'chip', 'aria-pressed':M === k, 'aria-label':'每月看 ' + t, onclick:() => { st.metric = k; paint(); }}, t)));
+    const mTbl = h('table', {style:'border-collapse:separate;border-spacing:0;font-size:13px;width:max-content;min-width:100%'},
+      h('thead', null, h('tr', null, thS('月份', true), ...q.vehs.map(x => thS(x.plate)), thS('合計'))),
+      h('tbody', null, ...q.months.map(m => h('tr', {'aria-label':'每月 ' + m}, nameTd(ml(m)), ...q.vehs.map(x => numTd(fmtOf(M, x.mon[m]))), numTd(fmtOf(M, q.monTot[m]), {bold:true}))),
+        h('tr', {'aria-label':'每月 合計'}, nameTd(q.year ? '全年合計' : '全部合計', {bg:SOFT, bold:true}), ...q.vehs.map(x => numTd(fmtOf(M, x), {bold:true, bg:SOFT})), numTd(fmtOf(M, q.tot), {bold:true, bg:SOFT}))));
+    const chk = q.vehs.filter(x => x.anom.length || x.noOdo.length);
+    const dts = a => a.slice(0, 4).map(d => d.slice(5)).join('、') + (a.length > 4 ? '…' : '');
+    const chkBox = chk.length ? h('div', null, h('div', {class:'sec-h'}, h('h2', {text:'需要檢查'}), h('small', {class:'hint', text:'點一台車，可以去改紀錄'})),
+      h('div', {class:'panel', 'aria-label':'需要檢查的加油紀錄'}, chk.map(x => h('button', {class:'row', 'aria-label':'檢查 ' + x.label, onclick:() => openVehicle(x.id)},
+        h('b', {text:x.label}), h('small', {style:'text-align:right;white-space:normal', text:[x.anom.length ? x.anom.length + ' 筆里程沒有比上一次大（' + dts(x.anom) + '）' : '', x.noOdo.length ? x.noOdo.length + ' 筆沒填里程（' + dts(x.noOdo) + '）' : ''].filter(Boolean).join('　')}))))) : null;
+    setKids(box, yearBar, sum,
+      h('div', {class:'sec-h'}, h('h2', {text:'各車總覽'})),
+      h('div', {'aria-label':'各車油耗總覽', style:'overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)'}, ovTbl),
+      h('div', {class:'sec-h', style:'margin-top:14px'}, h('h2', {text:'每月' + mTxt})),
+      chips,
+      h('div', {'aria-label':'每月統計表', style:'overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)'}, mTbl),
+      chkBox ? h('div', {style:'margin-top:14px'}, chkBox) : null,
+      h('small', {class:'hint', style:'display:block;margin-top:8px', 'aria-label':'算法說明', text:'只算「加油」紀錄（儲值、餘額校正不算）。兩次有填里程的加油之間：行駛里程＝後一次里程－前一次里程，加油量＝後一次加滿的公升數（假設每次都加滿），油耗＝行駛里程 ÷ 加油量，這一趟算在後一次加油的那個月；每公里油費＝這幾趟的加油金額 ÷ 行駛里程。第一次有填里程的加油只當起點。每月金額、加油量照單據日期算；沒填里程或公升數的紀錄只算金額，不放進油耗。'}));
+  };
+  put(sh.bodyEl, box); paint();
+}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {fuelStatForTest:{fuelCalcVeh, fuelStatCalc, dsFuelStats, openFuelStats:(...x) => openFuelStats(...x)}}); } catch (_) {}
 
 /* ---- 加油紀錄 CSV 匯入 ---- */
 function openFuelImport(){
@@ -16261,7 +16391,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fy';
+const APP_VERSION = '2026.10.11-fz';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
