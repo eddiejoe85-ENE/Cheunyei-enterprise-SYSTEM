@@ -9581,10 +9581,26 @@ function lineFillFromLast(d, lo){
   const rest = d.lines.filter(l => !l.pid && !LINE_REPEAT_RE.test(l.text || ''));
   const fromLast = last.doc.lines.filter(l => S.products[l.pid] && S.products[l.pid].active !== false).map(l => { const o = mine.get(l.pid); mine.delete(l.pid); const q = o ? o.qty : Number(l.qty) || 1; return {text:o ? o.text : '（上次訂的）', key:o ? o.key || '' : '', mem:o ? o.mem || '' : '', memT:o ? o.memT || '' : '', picked:o ? !!o.picked : false, pid:l.pid, qty:q, unit:l.unit || (S.products[l.pid] || {}).unit || '', price:linePriceInt(l.pid, d.partnerId, q), fromLast:true, changed:!!o}; });
   d.lines = [...fromLast, ...[...mine.values()].map(l => ({...l, changed:true})), ...rest];
-  d.last = {no:last.doc.no, date:last.doc.date, kind:last.kind, n:fromLast.length}; d.lastApplied = true; return fromLast.length;
+  d.last = {no:last.doc.no, date:last.doc.date, kind:last.kind, n:fromLast.length}; d.lastApplied = true; lineReprice(d); return fromLast.length;
 }
 const linePrice = (pid, partnerId, qty, fl) => { const p = S.products[pid]; if (!p) return 0; try { return resolvePrice({product:p, partner:S.partners[partnerId] || {}, side:'sale', qty:qty || 1, famQty:fl ? famQtyOf(fl, p, qty || 1) : null, date:today()}).price; } catch (_) { return p.price || 0; } };
 const linePriceInt = (...a) => priceInt(linePrice(...a));
+/* -ga：整張 LINE 審核卡重算每一行的單價。同系列（例如象牙、白色）的數量合併計算，和銷貨單、客戶訂單一樣，
+   所以「同系列滿 N 組」的優惠價拿得到。手動輸入過單價的行（l.pm）不動；改了數量、換商品的那一行會跟著規則走。 */
+const lineFl = d => d.lines.filter(l => l.pid).map(l => ({pid:l.pid, qty:Number(l.qty) || 0}));
+function lineReprice(d){
+  const fl = lineFl(d);
+  for (const l of d.lines){ if (!l.pid){ l.price = 0; continue; } if (l.pm) continue; l.price = linePriceInt(l.pid, d.partnerId, Number(l.qty) || 1, fl); }
+}
+/* 這一行的單價因為「同系列合計」才變得不一樣時，在行底下說明（單獨這一行時的單價是多少） */
+function lineFamHint(d, l){
+  const p = S.products[l.pid]; if (!p || !famOf(p) || l.pm) return null;
+  const q = Number(l.qty) || 1, fq = famQtyOf(lineFl(d), p, q);
+  if (!(fq > q)) return null;
+  const alone = linePriceInt(l.pid, d.partnerId, q);
+  if (alone === Number(l.price)) return null;
+  return h('small', {class:'hint', style:'display:block;margin-top:2px;color:var(--ok)', 'aria-label':'同系列合計 ' + (d.lines.indexOf(l) + 1), text:'同系列「' + famOf(p) + '」合計 ' + num(fq) + '，單價依合計數量算（單獨這一項是 ' + money(alone) + '）'});
+}
 /* ===== LINE 訂單「記住對應」=====
    審核時改選過（或確認過「比對不確定」）的商品，記在客戶資料 lineMap：{key:{pid, t:客人寫的字, at, by}}；
    下次這位客戶寫一樣的字，直接對上同一個商品（雲端函式收到訊息時、和這裡審核時都會套用）。
@@ -9660,8 +9676,9 @@ function lineApplyMem(d){
     const w = mm ? {pid:mm.pid, conf:mm.how === 'exact' ? 1 : 0.65, ambiguous:false, mem:mm.how, memT:mm.t} : {pid:l.auto.pid, conf:l.auto.conf, ambiguous:l.auto.ambiguous, mem:'', memT:''};
     if (l.pid === w.pid && l.mem === w.mem && l.memT === w.memT && l.conf === w.conf) continue;
     const moved = l.pid !== w.pid; Object.assign(l, w); n++;
-    if (moved){ l.unit = l.tu || (S.products[l.pid] || {}).unit || ''; l.price = l.pid ? linePriceInt(l.pid, d.partnerId, l.qty) : 0; }
+    if (moved){ l.unit = l.tu || (S.products[l.pid] || {}).unit || ''; l.pm = false; }
   }
+  if (n) lineReprice(d);
   return n;
 }
 /* 核准時要記住的：審核的人手動改選過、或按了「是這個商品」確認過的（進這張訂單的品項才算）。
@@ -9720,7 +9737,7 @@ function openLineMemAdd(id){
 /* LINE 訂單的審核草稿（選的客戶、品項、數量…）：清單和每一張的明細共用，關掉再打開還在 */
 const lineDraftStore = () => S.__lineDrafts || (S.__lineDrafts = {});
 const lineWantsLast = lo => !!lo.repeat || (!(lo.lines || []).length && LINE_REPEAT_RE.test(lo.text || ''));
-const lineDraft0 = lo => { const D = lineDraftStore(); return D[lo.id] = D[lo.id] || (() => { const pid = lo.partnerId || (Object.values(S.partners).find(x => x.type === 'customer' && x.lineUserId && x.lineUserId === lo.lineUserId) || {}).id || ''; const d = {partnerId:pid, bind:true, remember:true, expected:today(), note:'', lines:(lo.lines || []).map(lineDraftLine)}; lineApplyMem(d); const fl = d.lines.filter(x => x.pid).map(x => ({pid:x.pid, qty:Number(x.qty) || 1})); d.lines.forEach(l => { l.price = l.pid ? linePriceInt(l.pid, pid, Number(l.qty) || 1, fl) : 0; }); return d; })(); };
+const lineDraft0 = lo => { const D = lineDraftStore(); return D[lo.id] = D[lo.id] || (() => { const pid = lo.partnerId || (Object.values(S.partners).find(x => x.type === 'customer' && x.lineUserId && x.lineUserId === lo.lineUserId) || {}).id || ''; const d = {partnerId:pid, bind:true, remember:true, expected:today(), note:'', lines:(lo.lines || []).map(lineDraftLine)}; lineApplyMem(d); lineReprice(d); return d; })(); };
 const lineDraft = lo => { const d = lineDraft0(lo); lineApplyMem(d); if (!d.lastApplied && !d.lastDeclined && lineWantsLast(lo) && d.partnerId) lineFillFromLast(d, lo); return d; };
 const lineDraftTotal = d => mInt(d.lines.reduce((a, l) => a + amtOf(l.qty, l.price), 0));
 /* LINE 訂單審核：先是清單（一張一行），點了才打開那一張的完整內容 */
@@ -9766,9 +9783,10 @@ function openLineOrder(id){
           l.pid && !l.picked && l.mem === 'exact' ? h('small', {style:'display:block;color:var(--ok);font-weight:600', 'aria-label':'依上次對應 ' + (i + 1), text:'✓ 依上次的對應' + (l.memT && lkNorm(l.memT) !== lkNorm(l.text) ? '（上次寫「' + l.memT + '」）' : '')}) : null,
           l.pid && !l.picked && (l.ambiguous || (l.conf !== undefined && l.conf < 0.7)) ? h('div', {style:'display:flex;gap:8px;align-items:center;flex-wrap:wrap'}, h('small', {class:'overdue', style:'flex:1 1 180px;min-width:0', 'aria-label':'比對不確定 ' + (i + 1), text:l.mem === 'near' ? '上次寫「' + l.memT + '」選的是這個商品，這次單位不一樣，請確認' : '比對不太確定，請確認是不是這個商品'}),
             l.text && !(l.fromLast && !l.changed) ? h('button', {class:'btn ghost sm', 'aria-label':'確認商品 ' + (i + 1), onclick:() => { l.picked = true; render('lineorders'); }}, '是這個商品') : null) : null,
-          h('div', {style:'display:flex;gap:8px;align-items:center;margin-top:4px'}, h('button', {class:'btn ghost sm', style:'flex:1;justify-content:flex-start;overflow:hidden;min-width:0', title:p ? p.sku + ' ' + p.name : '', 'aria-label':'商品 ' + (i + 1), onclick:() => lineSearchSheet('選商品', () => Object.values(S.products).filter(x => x.active !== false).sort(cmpSku).map(x => ({id:x.id, label:x.sku + ' ' + x.name, sub:(x.unit || '') + '　' + money(x.price)})), id => { l.pid = id; l.picked = true; l.unit = (S.products[id] || {}).unit || ''; l.price = linePriceInt(id, d.partnerId, l.qty); render('lineorders'); })}, h('span', {style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0', text:p ? p.sku + ' ' + p.name : '選擇商品…'})),
-            h('button', {class:'ic', 'aria-label':'刪除品項 ' + (i + 1), onclick:() => { d.lines.splice(i, 1); render('lineorders'); }}, icon('x'))),
-          h('div', {style:'display:flex;gap:8px;margin-top:6px;align-items:center'}, h('input', {class:'in', type:'text', inputmode:'decimal', value:String(l.qty), 'aria-label':'數量 ' + (i + 1), style:'height:38px;width:84px', onchange:e => { l.qty = Math.max(toNum(e.target.value), 0); if (l.pid) l.price = linePriceInt(l.pid, d.partnerId, l.qty); render('lineorders'); }}), h('span', {text:l.unit || (p && p.unit) || ''}), h('span', {class:'hint', text:'× 單價'}), h('input', {class:'in', type:'text', inputmode:'decimal', value:String(l.price), 'aria-label':'單價 ' + (i + 1), style:'height:38px;width:96px', onchange:e => { l.price = Math.max(toNum(e.target.value), 0); render('lineorders'); }}), h('b', {style:'margin-left:auto', text:money(amtOf(l.qty, l.price))}))); };
+          h('div', {style:'display:flex;gap:8px;align-items:center;margin-top:4px'}, h('button', {class:'btn ghost sm', style:'flex:1;justify-content:flex-start;overflow:hidden;min-width:0', title:p ? p.sku + ' ' + p.name : '', 'aria-label':'商品 ' + (i + 1), onclick:() => lineSearchSheet('選商品', () => Object.values(S.products).filter(x => x.active !== false).sort(cmpSku).map(x => ({id:x.id, label:x.sku + ' ' + x.name, sub:(x.unit || '') + '　' + money(x.price)})), id => { l.pid = id; l.picked = true; l.unit = (S.products[id] || {}).unit || ''; l.pm = false; lineReprice(d); render('lineorders'); })}, h('span', {style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0', text:p ? p.sku + ' ' + p.name : '選擇商品…'})),
+            h('button', {class:'ic', 'aria-label':'刪除品項 ' + (i + 1), onclick:() => { d.lines.splice(i, 1); lineReprice(d); render('lineorders'); }}, icon('x'))),
+          h('div', {style:'display:flex;gap:8px;margin-top:6px;align-items:center'}, h('input', {class:'in', type:'text', inputmode:'decimal', value:String(l.qty), 'aria-label':'數量 ' + (i + 1), style:'height:38px;width:84px', onchange:e => { l.qty = Math.max(toNum(e.target.value), 0); l.pm = false; lineReprice(d); render('lineorders'); }}), h('span', {text:l.unit || (p && p.unit) || ''}), h('span', {class:'hint', text:'× 單價'}), h('input', {class:'in', type:'text', inputmode:'decimal', value:String(l.price), 'aria-label':'單價 ' + (i + 1), style:'height:38px;width:96px', onchange:e => { l.price = Math.max(toNum(e.target.value), 0); l.pm = true; render('lineorders'); }}), h('b', {style:'margin-left:auto', text:money(amtOf(l.qty, l.price))})),
+          lineFamHint(d, l)); };
       const total = mInt(d.lines.reduce((a, l) => a + amtOf(l.qty, l.price), 0)), plan = pt ? lineMemPlan(d) : [];
       body.append(h('div', {class:'panel pad', style:'margin-top:0', 'aria-label':'LINE 訂單 ' + lo.id},
         h('div', {style:'display:flex;justify-content:space-between;gap:8px;align-items:baseline'}, h('b', {class:'big', text:pt ? (pt.shortName || pt.name) : '（還沒指定客戶）'}), h('small', {class:'hint', text:lineTimeTxt(lo.createdAt) + '，已等 ' + lineAgoTxt(lo.createdAt)})),
@@ -9778,7 +9796,7 @@ function openLineOrder(id){
         d.last ? h('div', {class:'note', 'aria-label':'老樣子帶入', style:'background:var(--lows);color:var(--low)', text:'已帶出他上次（' + d.last.date + '　' + d.last.no + '）的 ' + d.last.n + ' 項，請確認數量。' + (d.lines.some(l => l.changed) ? '客人這次另外寫的品項，數量以這次為準。' : '')}) : null,
         wantsLast(lo) && d.partnerId && !lastOrderOf(d.partnerId) ? h('div', {class:'note warn', 'aria-label':'沒有上次訂單', text:'找不到這位客戶的上一張訂單，請自己選品項。'}) : null,
         (lo.imageIds || []).length ? h('button', {class:'btn ghost sm', 'aria-label':'看圖片', onclick:() => lineShowImages(lo)}, '看客人傳的圖片（' + lo.imageIds.length + '）') : null,
-        h('div', {style:'margin-top:8px'}, h('button', {class:'btn ghost sm', 'aria-label':'指定客戶', onclick:() => lineSearchSheet('選客戶', () => Object.values(S.partners).filter(x => x.type === 'customer').sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'zh-TW', {numeric:true})).map(x => ({id:x.id, label:(x.code ? x.code + ' ' : '') + x.name, sub:x.lineUserId ? '已綁定 LINE' : ''})), id => { d.partnerId = id; lineApplyMem(d); d.lines.forEach(l => { if (l.pid) l.price = linePriceInt(l.pid, id, l.qty); }); if (wantsLast(lo) && !d.lastApplied) lineFillFromLast(d, lo); render('lineorders'); })}, pt ? '更換客戶' : '選擇客戶'), pt && lastOrderOf(pt.id) ? h('button', {class:'btn ghost sm', style:'margin-left:8px', 'aria-label':'帶入上次訂單', onclick:() => { lineFillFromLast(d, lo); render('lineorders'); }}, '帶入上次訂單') : null),
+        h('div', {style:'margin-top:8px'}, h('button', {class:'btn ghost sm', 'aria-label':'指定客戶', onclick:() => lineSearchSheet('選客戶', () => Object.values(S.partners).filter(x => x.type === 'customer').sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'zh-TW', {numeric:true})).map(x => ({id:x.id, label:(x.code ? x.code + ' ' : '') + x.name, sub:x.lineUserId ? '已綁定 LINE' : ''})), id => { d.partnerId = id; lineApplyMem(d); d.lines.forEach(l => { l.pm = false; }); lineReprice(d); if (wantsLast(lo) && !d.lastApplied) lineFillFromLast(d, lo); render('lineorders'); })}, pt ? '更換客戶' : '選擇客戶'), pt && lastOrderOf(pt.id) ? h('button', {class:'btn ghost sm', style:'margin-left:8px', 'aria-label':'帶入上次訂單', onclick:() => { lineFillFromLast(d, lo); render('lineorders'); }}, '帶入上次訂單') : null),
         h('div', {style:'margin-top:6px'}, ...d.lines.map(lineRow), h('button', {class:'btn plain sm', 'aria-label':'加一項', onclick:() => { d.lines.push({text:'', pid:'', qty:1, unit:'', price:0}); render('lineorders'); }}, '＋ 加一項')),
         h('div', {class:'f2', style:'margin-top:8px'}, fld('交貨日', h('input', {class:'in', type:'date', value:d.expected, 'aria-label':'交貨日', onchange:e => { d.expected = e.target.value || today(); }})), fld('備註', h('input', {class:'in', type:'text', value:d.note, 'aria-label':'備註', onchange:e => { d.note = e.target.value; }}))),
         pt && pt.lineUserId !== lo.lineUserId ? h('label', {class:'check'}, h('input', {type:'checkbox', checked:d.bind, 'aria-label':'綁定這位 LINE 用戶', onchange:e => { d.bind = e.target.checked; }}), '之後這位 LINE 用戶傳來的訂單，都算 ' + (pt.shortName || pt.name)) : null,
@@ -16391,7 +16409,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-fz';
+const APP_VERSION = '2026.10.11-ga';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -16995,7 +17013,7 @@ function settleField(r, on){
   if (r.priceIn) r.priceIn.value = r.ln.price;
   if (r.discIn) r.discIn.value = zheIn(r.ln);
 }
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {dwForTest:{priceInt, fixPrice, linePriceInt}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {dwForTest:{priceInt, fixPrice, linePriceInt}, lineFamForTest:{lineReprice, lineDraft:lo => lineDraft(lo), lineFl}}); } catch (_) {}
 const taxRate = () => { const n = Number(S.set.taxRate); return isFinite(n) && n >= 0 ? n : 5; };
 const netOf = o => o.net !== undefined ? o.net : (o.total || 0);
 function taxSplit(sum, taxType, mode){
