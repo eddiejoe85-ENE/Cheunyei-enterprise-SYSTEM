@@ -2890,6 +2890,15 @@ function allocPanel(){
       cb();
     },
     sum(){ return r2(vis().reduce((a, r) => a + toNum(r.inp.value), 0)); },
+    net(){ return r2(vis().reduce((a, r) => a + toNum(r.inp.value) * netRatio(r.o), 0)); },   /* -gb：目前填的沖銷金額裡的未稅金額 */
+    simNet(amount, first){   /* -gb：假設「自動沖銷」沖 amount 元，其中的未稅金額（不動畫面上的欄位） */
+      let left = r2(amount), net = 0;
+      for (const r of [...vis()].sort((a, b) => (b.o.id === first ? 1 : 0) - (a.o.id === first ? 1 : 0))){
+        const v = Math.min(left, r.due);
+        if (v > 0.004){ net += v * netRatio(r.o); left = r2(left - v); }
+      }
+      return r2(net);
+    },
     list(){ return vis().map(r => ({orderId:r.o.id, orderNo:r.o.no, amount:r2(toNum(r.inp.value)), due:r.due})).filter(x => x.amount > 0.004); }
   };
   return api;
@@ -2913,13 +2922,28 @@ function partnerSelect(type, st, onpick){
 const discRates = () => { const a = S.set.discountRates; return (Array.isArray(a) && a.length ? a : [3, 5]).map(Number).filter(v => v > 0 && v < 100); };
 const payTol = () => { const n = Number(S.set.payTol); return isFinite(n) && n >= 0 ? n : 1; };
 const partnerDisc = pid => Number((S.partners[pid] || {}).discount) || 0;
-const discAmt = (gross, pct) => pct > 0 ? mInt(gross * pct / 100) : 0;
+/* -gb：折讓＝未稅金額 × 折讓%（以前是用含稅的沖銷金額 × %，營業稅那一份也被打折）。
+   一筆沖銷涉及好幾張單時，每張單依「沖到的金額 × 該單未稅 ÷ 含稅合計」拆出未稅金額再加總；
+   月結稅金單（只有稅）沒有未稅金額、不打折；月底算稅／免稅／零稅率的單沒有稅，整張都是未稅。 */
+const discAmt = (net, pct) => pct > 0 ? mInt(net * pct / 100) : 0;   // net＝這次沖銷的未稅金額
+const netRatio = o => {
+  const tot = Number(o && o.total) || 0;
+  if (!(tot > 0)) return 1;
+  if (o.type === 'tax') return 0;
+  const net = o.net !== undefined && o.net !== null ? Number(o.net) : tot - (Number(o.tax) || 0);
+  return Math.min(1, Math.max(0, net / tot));
+};
+const netOfAllocs = list => r2(list.reduce((a, x) => a + (Number(x.amount) || 0) * netRatio(S.orders[x.orderId]), 0));
 const settleOf = pm => (Number(pm.amount) || 0) + (Number(pm.discount) || 0) + (Number(pm.extra) || 0);
-function grossFromCash(cash, pct){
-  if (!(pct > 0)) return cash;
-  const base = Math.floor(cash / (1 - pct / 100));
-  for (let g = base - 1; g <= base + 2; g++) if (g >= 0 && r2(g - discAmt(g, pct)) === r2(cash)) return g;
-  return Math.round(cash / (1 - pct / 100));
+/* 實收 cash → 要沖銷的含稅金額（沖銷金額 − 折讓 ＝ 實收）。netFn(g)＝沖 g 元時其中的未稅金額（依沖帳順序算）。
+   沖銷金額每多 1 元，「沖銷金額 − 折讓」多 0 或 1 元，所以找最小的 g 就剛好等於實收。 */
+function grossFromCash(cash, pct, netFn){
+  if (!(pct > 0) || !(cash > 0)) return cash;
+  const nf = netFn || (g => g), f = g => r2(g - discAmt(nf(g), pct));
+  let lo = Math.floor(cash), hi = Math.ceil(cash / (1 - pct / 100)) + 2;
+  if (f(hi) < cash - 1e-9) return Math.round(cash / (1 - pct / 100));
+  while (lo < hi){ const mid = Math.floor((lo + hi) / 2); if (f(mid) >= cash - 1e-9) hi = mid; else lo = mid + 1; }
+  return lo;
 }
 const AUDIT_TXT = {ok:'相符', over:'多收', short:'短收（列為額外折讓）', prepay:'預收款'};
 
@@ -2927,7 +2951,7 @@ function discountAudit(cfg){
   const D = {pct:0, touched:false, accept:false, reason:''};
   const enabled = cfg.type === 'customer';
   const el = h('div', {style:enabled ? '' : 'display:none'});
-  if (!enabled) return {el, D, refresh(){}, result:() => ({pct:0, discount:0, extra:0, expect:0, diff:0, audit:'ok', reason:'', valid:true, gross:cfg.alloc.sum(), settle:mInt(toNum(cfg.getCash()))}), setPartner(){}, gross:c => c};
+  if (!enabled) return {el, D, refresh(){}, result:() => ({pct:0, discount:0, extra:0, expect:0, diff:0, audit:'ok', reason:'', valid:true, gross:cfg.alloc.sum(), net:cfg.alloc.sum(), settle:mInt(toNum(cfg.getCash()))}), setPartner(){}, gross:c => c};
   const chipsBox = h('div', {class:'chips', style:'padding-top:0'}), auditBox = h('div');
   const customIn = h('input', {class:'in', type:'text', inputmode:'decimal', placeholder:'自訂 %', 'aria-label':'自訂折讓比例', style:'width:96px;height:34px;flex:none', onchange:e => { const v = toNum(e.target.value); if (v >= 0 && v < 100){ D.pct = v; D.touched = true; D.accept = false; paintChips(); cfg.rerun(); } e.target.value = ''; }});
   const rates = () => [...new Set([0, ...discRates(), D.pct])].sort((a, b) => a - b);
@@ -2935,7 +2959,7 @@ function discountAudit(cfg){
     setKids(chipsBox, ...rates().map(r => h('button', {class:'chip', 'aria-pressed':D.pct === r, onclick:() => { D.pct = r; D.touched = true; D.accept = false; paintChips(); cfg.rerun(); }}, r ? r + '%' : '無折讓')), customIn);
   }
   const state = () => {
-    const G = cfg.alloc.sum(), cash = mInt(toNum(cfg.getCash())), disc = discAmt(G, D.pct), expect = r2(G - disc), diff = r2(cash - expect), tol = payTol();
+    const G = cfg.alloc.sum(), NT = cfg.alloc.net(), cash = mInt(toNum(cfg.getCash())), disc = discAmt(NT, D.pct), expect = r2(G - disc), diff = r2(cash - expect), tol = payTol();
     let audit = 'ok', extra = 0, valid = true, msg = '';
     if (!(G > 0)){ audit = 'prepay'; }
     else if (Math.abs(diff) <= tol + 1e-9){ audit = 'ok'; if (diff < 0) extra = -diff; }
@@ -2943,7 +2967,7 @@ function discountAudit(cfg){
     else { audit = 'short'; extra = -diff; if (!D.accept || !D.reason.trim()){ valid = false; msg = '實收金額比應收少 ' + money(-diff) + '，請改為部分沖銷，或勾選「列為額外折讓」並填寫原因。'; } }
     const settle = cash + disc + extra;
     if (G > settle + 1e-6){ valid = false; msg = msg || '沖銷合計超過實收金額加折讓。'; }
-    return {pct:D.pct, discount:disc, extra, expect, diff, audit, reason:audit === 'short' ? D.reason.trim() : '', valid, msg, gross:G, settle, cash};
+    return {pct:D.pct, discount:disc, extra, expect, diff, audit, reason:audit === 'short' ? D.reason.trim() : '', valid, msg, gross:G, net:NT, settle, cash};
   };
   function refresh(){
     const r = state(), pending = r.audit === 'short';
@@ -2951,6 +2975,7 @@ function discountAudit(cfg){
     const badge = r.audit === 'ok' ? '✓ 金額相符' + (r.diff ? '（差 ' + money(r.diff) + '，在允許誤差內）' : '') : (r.audit === 'over' ? '⚠ 多收 ' + money(r.diff) + '，多收的部分會記為預收款' : (r.audit === 'short' ? '⚠ 短收 ' + money(-r.diff) : '尚未選擇沖銷單據，整筆記為預收款'));
     setKids(auditBox, r.gross > 0 || cfg.getCash() ? h('div', {class:'panel pad', style:'margin-top:8px'},
       kv('沖銷金額合計', money(r.gross)),
+      D.pct ? kv('其中未稅金額（折讓依此計算）', money(r.net)) : null,
       kv('折讓' + (D.pct ? '（' + D.pct + '%）' : ''), r.discount ? '−' + money(r.discount) : money(0)),
       kv('應收現金', money(r.expect)), kv('實收金額', money(r.cash)),
       h('div', {class:'note ' + (cls === 'ok' ? '' : cls), style:'margin:8px 0 0;' + (cls === 'ok' ? 'background:var(--oks);color:var(--ok)' : ''), text:badge}),
@@ -2960,9 +2985,9 @@ function discountAudit(cfg){
         D.accept ? h('input', {class:'in', placeholder:'請填寫原因（必填）', value:D.reason, 'aria-label':'額外折讓原因', oninput:e => { D.reason = e.target.value; }, onchange:() => refresh()}) : null) : null) : null);
     cfg.onaudit && cfg.onaudit(r);
   }
-  put(el, h('div', {class:'f', style:'margin-top:10px'}, h('label', {text:'收款折讓（客戶預設可在客戶資料設定）'}), chipsBox), auditBox);
+  put(el, h('div', {class:'f', style:'margin-top:10px'}, h('label', {text:'收款折讓（折讓＝未稅金額 × 比例；客戶預設可在客戶資料設定）'}), chipsBox), auditBox);
   paintChips();
-  return {el, D, refresh, result:state, gross:c => grossFromCash(c, D.pct),
+  return {el, D, refresh, result:state, gross:(c, first) => grossFromCash(c, D.pct, g => cfg.alloc.simNet(g, first)),
     setPartner(pid){ if (!D.touched){ D.pct = partnerDisc(pid); paintChips(); } D.accept = false; }};
 }
 
@@ -2987,17 +3012,17 @@ function openPayment(opts){
   const st = {partnerId:opts.partnerId || '', date:today(), method:'cash', amount:'', note:''};
   const alloc = allocPanel(), info = h('small', {class:'hint'});
   let saving = false, amountIn;
-  const audit = discountAudit({type, alloc, getCash:() => st.amount, rerun:() => { if (!alloc.manual) alloc.auto(audit.gross(toNum(st.amount)), opts.orderId); refresh(); },
-    partial:() => { alloc.auto(audit.gross(toNum(st.amount)), opts.orderId); refresh(); }});
+  const audit = discountAudit({type, alloc, getCash:() => st.amount, rerun:() => { if (!alloc.manual) alloc.auto(audit.gross(toNum(st.amount), opts.orderId), opts.orderId); refresh(); },
+    partial:() => { alloc.auto(audit.gross(toNum(st.amount), opts.orderId), opts.orderId); refresh(); }});
   const sel = partnerSelect(type, st, () => { alloc.setPartner(st.partnerId); audit.setPartner(st.partnerId); if (toNum(st.amount) > 0) alloc.auto(audit.gross(toNum(st.amount))); refresh(); });
   amountIn = h('input', {class:'in', type:'text', inputmode:'decimal', placeholder:'0', 'aria-label':dir === 'in' ? '實收金額' : P.label + '金額',
-    oninput:e => { st.amount = e.target.value; if (!alloc.manual) alloc.auto(audit.gross(toNum(st.amount)), opts.orderId); refresh(); }});
+    oninput:e => { st.amount = e.target.value; if (!alloc.manual) alloc.auto(audit.gross(toNum(st.amount), opts.orderId), opts.orderId); refresh(); }});
   const refresh = () => {
     const a = toNum(st.amount), s = alloc.sum();
     if (dir === 'out') info.textContent = '已沖銷 ' + money(s) + (a - s > 0.004 ? '，其餘 ' + money(r2(a - s)) + (alloc.month && dir === 'in' ? ' 記為本期溢收（不沖到其他月份）' : ' 記為預付') : '') + (s > a + 0.004 ? '（超過' + P.label + '金額）' : '');
     audit.refresh();
   };
-  alloc.onchange(refresh); alloc.onFilter(() => { if (!alloc.manual) alloc.auto(audit.gross(toNum(st.amount)), opts.orderId); refresh(); });
+  alloc.onchange(refresh); alloc.onFilter(() => { if (!alloc.manual) alloc.auto(audit.gross(toNum(st.amount), opts.orderId), opts.orderId); refresh(); });
   const saveBtn = h('button', {class:'btn grow', onclick:save}, '確認' + P.label);
   const sh = sheet({title:P.label + '登記'});
   const methodSel = h('select', {class:'in', 'aria-label':'方式', onchange:e => { st.method = e.target.value; }},
@@ -3007,7 +3032,7 @@ function openPayment(opts){
     h('div', {class:'f2'}, fld('日期', h('input', {class:'in', type:'date', value:st.date, onchange:e => { st.date = e.target.value || today(); }})), fld('方式', methodSel)),
     audit.el,
     fld(dir === 'in' ? '實收金額（實際收到的現金／轉帳金額）' : P.label + '金額', amountIn),
-    h('div', {class:'sec-h'}, h('h2', {text:'沖銷單據（先舊後新，可手動調整）'}), h('button', {class:'btn ghost sm', onclick:() => { alloc.auto(audit.gross(toNum(st.amount)), opts.orderId); refresh(); }}, '自動沖銷')),
+    h('div', {class:'sec-h'}, h('h2', {text:'沖銷單據（先舊後新，可手動調整）'}), h('button', {class:'btn ghost sm', onclick:() => { alloc.auto(audit.gross(toNum(st.amount), opts.orderId), opts.orderId); refresh(); }}, '自動沖銷')),
     alloc.el, info,
     fld('備註', h('input', {class:'in', placeholder:'選填', oninput:e => { st.note = e.target.value; }})));
   sh.footEl.append(saveBtn);
@@ -3015,7 +3040,7 @@ function openPayment(opts){
   if (opts.orderId && S.orders[opts.orderId]){
     const v = dueOf(S.orders[opts.orderId]);
     alloc.auto(v, opts.orderId); alloc.manual = true;
-    const cash = v - discAmt(v, audit.D.pct); st.amount = String(cash); amountIn.value = cash;
+    const cash = v - discAmt(r2(v * netRatio(S.orders[opts.orderId])), audit.D.pct); st.amount = String(cash); amountIn.value = cash;
   }
   refresh();
 
@@ -6576,12 +6601,13 @@ function openSettle(opts){
     setKids(sumBox, h('div', {class:'panel pad', style:'margin-top:8px'},
       kv('現金＋轉帳＋支票', money(netOf2())), type === 'customer' ? kv('折讓', discOf() ? '−' + money(discOf()) : money(0)) : null,
       kv('支付合計（含折讓）', money(T)), kv('沖銷單據合計', money(G)),
+      type === 'customer' && st.pct ? kv('其中未稅金額（折讓依此計算）', money(alloc.net())) : null,
       h('div', {class:'note ' + (diff > 0.004 ? 'warn' : (diff < -0.004 ? 'bad' : '')), style:diff === 0 ? 'background:var(--oks);color:var(--ok);margin:8px 0 0' : 'margin:8px 0 0',
         text:Math.abs(diff) < 0.004 ? '✓ 支付合計與沖銷金額相符' : (diff > 0 ? (alloc.month && dir === 'in' ? '超出「' + alloc.month + ' 帳」未結金額，多餘 ' + money(diff) + ' 記為本期溢收（不會沖到其他月份）' : '尚有 ' + money(diff) + ' 未沖銷，將記為預' + (dir === 'in' ? '收' : '付') + '款') : '沖銷金額超過支付合計 ' + money(-diff))})));
   };
   const onTender = () => { if (type === 'customer' && st.pct && !discTouched) syncDisc(); autoAlloc(); refresh(); };
   let discTouched = false;
-  const syncDisc = () => { const n = netOf2(); const d = st.pct > 0 && n > 0 ? grossFromCash(n, st.pct) - n : 0; st.disc = d ? String(d) : ''; if (discIn) discIn.value = st.disc; };
+  const syncDisc = () => { const n = netOf2(); const d = st.pct > 0 && n > 0 ? grossFromCash(n, st.pct, g => alloc.simNet(g, opts.orderId)) - n : 0; st.disc = d ? String(d) : ''; if (discIn) discIn.value = st.disc; };
   const paintPct = () => setKids(discChips, ...[0, ...discRates()].map(r => h('button', {class:'chip', 'aria-pressed':st.pct === r, onclick:() => { st.pct = r; st.touchedPct = true; discTouched = false; if (!r){ st.disc = ''; if (discIn) discIn.value = ''; } else syncDisc(); paintPct(); autoAlloc(); refresh(); }}, r ? r + '%' : '無折讓')));
   const num_ = (label, key, extra) => h('input', {class:'in', type:'text', inputmode:'decimal', placeholder:'0', 'aria-label':label, oninput:e => { st[key] = e.target.value; if (extra) extra(); onTender(); }});
   cashIn = num_('現金金額', 'cash'); trIn = num_('轉帳金額', 'transfer');
@@ -6623,7 +6649,7 @@ function openSettle(opts){
   if (opts.orderId && S.orders[opts.orderId]){
     const v = dueOf(S.orders[opts.orderId]);
     alloc.auto(v, opts.orderId); alloc.manual = true;
-    const disc = type === 'customer' && st.pct ? discAmt(v, st.pct) : 0;
+    const disc = type === 'customer' && st.pct ? discAmt(r2(v * netRatio(S.orders[opts.orderId])), st.pct) : 0;
     st.cash = String(v - disc); cashIn.value = st.cash; st.disc = disc ? String(disc) : ''; discIn.value = st.disc;
   }
   refresh();
@@ -6862,7 +6888,7 @@ function planBatch(rows){
   for (const r of rows){
     r.plan = null; if (!r.include || !r.pid || !(r.amount > 0)) continue;
     const opens = opensOf(r.pid); for (const o of opens) if (left[o.id] === undefined) left[o.id] = dueOf(o);
-    let pct = r.useDisc ? partnerDisc(r.pid) : 0, gross = pct ? grossFromCash(r.amount, pct) : r.amount, w = walk(opens, gross), discOff = false;
+    let pct = r.useDisc ? partnerDisc(r.pid) : 0, gross = pct ? grossFromCash(r.amount, pct, g => netOfAllocs(walk(opens, g).allocs)) : r.amount, w = walk(opens, gross), discOff = false;
     if (pct && w.rem > 0.004){ pct = 0; gross = r.amount; w = walk(opens, gross); discOff = true; }
     for (const a of w.allocs) left[a.orderId] = r2(left[a.orderId] - a.amount);
     r.plan = {gross, disc:pct ? r2(gross - r.amount) : 0, pct, allocs:w.allocs, prepay:w.rem, discOff, noOpen:!opens.length};
@@ -14347,6 +14373,7 @@ function openPickOrder(orderId, opts){
 }
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {pickNavForTest:{navShelf, navZone, navRoute, navStations, navCue, navSay, itemSpeech, pickItems, mergePickItems, allocParts, batchZones, batchOrders, openMergePick:(...x) => openMergePick(...x), pickWoIndex:(...x) => pickWoIndex(...x), PICK_WO_OPEN}}); } catch(_){}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {dqForTest:{repCalc, repDocRows, openRepDocs, summarize, ordSpan, ordFiltered, rangeOf, dsOrders:() => dsOrders(), dsReport:() => dsReport()}}); } catch(_){}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {discForTest:{discAmt, netRatio, netOfAllocs, grossFromCash, openNoteForm:(...x) => openNoteForm(...x)}}); } catch(_){}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {codForTest:{unassignedOrders, cashStampOn, codWaiting, cashSaleOf, cashPending, awaitCash, openCashPending, codNeedShip, codAmtOf, paidDateOf, openCodConfirm, collectRows:(a, b) => collectRows(a, b), aging:t => aging(t), cashRows:() => cashEntries(), openOrderDetail:x => openOrderDetail(x), openOrder:(...x) => openOrder(...x), openPayment:(...x) => openPayment(...x), openSettle:(...x) => openSettle(...x), planBatch:r => planBatch(r), remindPreview:p => remindPreview(p), deliveryRows:(d, v) => deliveryRows(d, v), stampItems:o => stampItems(o), openDispatch:x => openDispatch(x)}}); } catch(_){}
 /* ---- 拆解作業設定（作業人員先設定好，揀貨人員照提示做） ---- */
 function openDisPlanForm(ex){
@@ -16409,7 +16436,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-ga';
+const APP_VERSION = '2026.10.11-gb';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -18365,7 +18392,7 @@ function openSettings(){
     fld('材積換算：每 1 才等於幾立方公分（貨運常用 27000）', h('input', {class:'in', type:'text', inputmode:'decimal', value:caiDiv(), 'aria-label':'每才立方公分', id:'caiDivIn'})),
     h('div', {class:'sec-h', style:'margin-top:4px'}, h('h2', {text:'收款折讓與審核'})),
     fld('收款折讓比例選項（用「、」分隔，預設 3、5）', drIn), fld('收款金額允許誤差（元）', tolIn),
-    h('p', {class:'hint', style:'margin:-6px 0 10px', text:'客戶資料可設定預設折讓。收款時系統依折讓比例算出應收現金，和實收金額比對；相符才直接過，多收記為預收款，短收要改成部分沖銷，或列為額外折讓並填寫原因。誤差在允許範圍內視為相符。'}),
+    h('p', {class:'hint', style:'margin:-6px 0 10px', text:'客戶資料可設定預設折讓。折讓＝未稅金額 × 折讓比例（單據的營業稅那一份不打折）。收款時系統依此算出應收現金，和實收金額比對；相符才直接過，多收記為預收款，短收要改成部分沖銷，或列為額外折讓並填寫原因。誤差在允許範圍內視為相符。'}),
     h('div', {class:'sec-h', style:'margin-top:4px'}, h('h2', {text:'價格策略'})),
     fld('客戶等級（用「、」分隔，可指定給客戶並套用等級價）', levelsIn), fld('多條規則符合時', pmodeSel), fld('規則算出的單價', proundSel),
     h('label', {class:'check'}, histIn, '銷貨、訂單、報價優先帶入這位客戶的上次成交價（沒有歷史成交價才依價格策略）'),
