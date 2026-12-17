@@ -16204,21 +16204,31 @@ function openDisSource(pid, wid){
   const sh = sheet({title:'設定拆解來源'}), info = h('div', {'aria-label':'拆解來源說明'}), qLabel = h('label');
   const pick = h('button', {class:'btn ghost', type:'button', style:'width:100%;justify-content:flex-start;overflow:hidden;min-width:0', 'aria-label':'大包裝商品', onclick:() => lineSearchSheet('選大包裝商品', cands, id => { st.fid = id; paint(); })});
   const qIn = h('input', {class:'in', type:'text', inputmode:'decimal', placeholder:'例：24', 'aria-label':'拆出數量', autocomplete:'off', oninput:e => { st.qty = e.target.value; paint(); }});
-  const paint = () => {
-    const F = S.products[st.fid], q = toNum(st.qty);
-    setKids(pick, h('span', {style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0', text:F ? F.sku + ' ' + F.name : '選擇大包裝商品…'}));
-    qLabel.textContent = '1 ' + (F ? (F.unit || '個') : '個大包裝') + '拆出幾' + xu + '「' + X.name + '」';
-    setKids(info, F && hasBom(F) ? h('div', {class:'note warn', style:'margin-top:8px', text:'「' + F.name + '」原本的組成：' + bomOf(F).map(c => S.products[c.pid].name + ' ×' + num(c.qty)).join('、') + '；會再加上「' + X.name + '」。之後拆解或組成「' + F.name + '」時，會一起算這些組件。'}) : null,
-      F && q > 0 ? h('small', {class:'hint', style:'display:block;margin-top:8px', text:'存好之後：拆 1 ' + (F.unit || '個') + '「' + F.name + '」→ 得到 ' + num(q) + ' ' + xu + '「' + X.name + '」（目前庫存 ' + num(stockAt(F.id, wid)) + ' ' + (F.unit || '個') + '）。'}) : null);
-  };
-  put(sh.bodyEl, h('p', {class:'hint', style:'margin:0 0 12px', text:'選一個大包裝（或組合商品），設定 1 個拆開會得到幾個「' + X.name + '」。會加到那個商品的「產品組成（BOM）」，之後缺貨時就能直接拆。'}),
-    fld('大包裝商品', pick), h('div', {class:'f'}, qLabel, qIn), info);
-  sh.footEl.append(h('button', {class:'btn grow', 'aria-label':'儲存拆解來源', onclick:async () => {
+  const qWrap = h('div', {class:'f'}, qLabel, qIn);
+  /* -gj：拆解一律依「產品組成（BOM）」。選到已經有 BOM 的商品：只顯示它的組成，不能在這裡另外填比例（要改比例或加組件，到它的 BOM 改）；沒有 BOM 的商品才在這裡填「1 個拆出幾個」，存成它的第一筆組成 */
+  const saveBtn = h('button', {class:'btn grow', 'aria-label':'儲存拆解來源', onclick:async () => {
     const F = S.products[st.fid], q = r3(toNum(st.qty));
-    if (!F) return toast('請選擇大包裝商品'); if (!(q > 0)) return toast('請輸入 1 ' + (F.unit || '個') + '拆出幾' + xu);
+    if (!F) return toast('請選擇大包裝商品');
+    if (hasBom(F)) return toast('「' + F.name + '」已經有產品組成（BOM），拆解依 BOM 的數量，請到它的 BOM 修改');
+    if (!(q > 0)) return toast('請輸入 1 ' + (F.unit || '個') + '拆出幾' + xu);
     if (bomReaches(pid, F.id)) return toast('「' + X.name + '」的組成裡已經有「' + F.name + '」，不能互相組成');
-    const ok = await run(async () => { await S.db.doc('products/' + F.id).update({bom:[...bomOf(F).map(c => ({pid:c.pid, qty:Number(c.qty)})), {pid, qty:q}]}); return true; });
-    if (ok){ toast('已設定：1 ' + (F.unit || '個') + '「' + F.name + '」拆出 ' + num(q) + ' ' + xu); sh.forceClose(); } }}, '儲存'));
+    const ok = await run(async () => { await S.db.doc('products/' + F.id).update({bom:[{pid, qty:q}]}); return true; });
+    if (ok){ toast('已設定：1 ' + (F.unit || '個') + '「' + F.name + '」拆出 ' + num(q) + ' ' + xu); sh.forceClose(); } }}, '儲存');
+  const bomBtn = h('button', {class:'btn grow', type:'button', style:'min-width:0;height:auto;min-height:44px;padding:8px 14px;white-space:normal;line-height:1.35;text-align:center', 'aria-label':'到產品組成加入', onclick:() => { const F = S.products[st.fid]; if (!F) return; sh.forceClose(); openProductForm(F.id); }}, '到它的 BOM 加入');
+  const paint = () => {
+    const F = S.products[st.fid], q = toNum(st.qty), withBom = !!(F && hasBom(F));
+    setKids(pick, h('span', {style:'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0', text:F ? F.sku + ' ' + F.name : '選擇大包裝商品…'}));
+    qWrap.style.display = withBom ? 'none' : '';
+    qLabel.textContent = '1 ' + (F ? (F.unit || '個') : '個大包裝') + '拆出幾' + xu + '「' + X.name + '」';
+    bomBtn.textContent = '到它的 BOM 加入「' + X.name + '」';
+    setKids(sh.footEl, withBom ? bomBtn : saveBtn);
+    setKids(info, withBom ? [h('div', {class:'panel pad', 'aria-label':'大包裝的組成', style:'margin-top:8px'}, h('b', {text:'「' + F.name + '」的產品組成（BOM）'}), h('small', {class:'hint', style:'display:block;margin:2px 0 6px', text:'拆 1 ' + (F.unit || '個') + ' 會得到（依 BOM 的數量）：'}),
+        ...bomOf(F).map(c => { const cp = S.products[c.pid]; return h('div', {style:'display:flex;justify-content:space-between;gap:10px;padding:2px 0'}, h('span', {style:'min-width:0;overflow-wrap:anywhere', text:cp.name}), h('b', {style:'flex:none', text:'× ' + num(c.qty) + ' ' + (cp.unit || '個')})); })),
+      h('div', {class:'note warn', style:'margin-top:8px', 'aria-label':'組成裡沒有這個商品', text:'這個商品的組成裡沒有「' + X.name + '」，拆它得不到「' + X.name + '」，所以還不能當拆解來源。拆解一律依 BOM 的數量；要讓它拆出「' + X.name + '」，請到它的「產品組成（BOM）」加入「' + X.name + '」並填數量。'})] : null,
+      !withBom && F && q > 0 ? h('small', {class:'hint', style:'display:block;margin-top:8px', text:'存好之後：拆 1 ' + (F.unit || '個') + '「' + F.name + '」→ 得到 ' + num(q) + ' ' + xu + '「' + X.name + '」（目前庫存 ' + num(stockAt(F.id, wid)) + ' ' + (F.unit || '個') + '）。'}) : null);
+  };
+  put(sh.bodyEl, h('p', {class:'hint', style:'margin:0 0 12px', text:'選一個大包裝（或組合商品）。拆解一律依它的「產品組成（BOM）」：已經有 BOM 的，這裡只顯示它的組成；還沒有 BOM 的，才在這裡填「1 個拆出幾個「' + X.name + '」」，存成它的第一筆組成。'}),
+    fld('大包裝商品', pick), qWrap, info);
   paint();
 }
 /* 缺貨處理：替沒有組成的商品當場設定組合（寫進該商品的 BOM） */
@@ -17226,7 +17236,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gi';
+const APP_VERSION = '2026.10.11-gj';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
