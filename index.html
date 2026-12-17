@@ -560,7 +560,141 @@ html[data-ui="laptop"] .hm-recent-list,html[data-ui="tablet"] .hm-recent-list{di
 /* 其他區塊（帳款、需要補貨、近期到期票據、本月概況、營業額看板）：電腦版兩欄 */
 html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="laptop"] .hm-more>*{break-inside:avoid}html[data-ui="laptop"] .hm-more>.sb-wide{column-span:all}
 .todo{box-shadow:0 2px 12px rgba(31,95,191,.10)}
+
+/* ===== -gf：首頁「出車排程」卡片 ===== */
+.dp-date{margin-left:10px;font-size:13px;font-weight:500;color:var(--ink3);white-space:nowrap}
+.hm-dp .sec-h h2{white-space:nowrap}.hm-dp .sec-h{flex-wrap:wrap}.dp-ctl{margin-left:auto}
+html[data-ui="phone"] .hm-dp .sec-h{gap:6px 10px}html[data-ui="phone"] .dp-date{margin-left:6px;font-size:12px}
+.dp-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dp-sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:12px}
+html[data-ui="phone"] .dp-sum{grid-template-columns:repeat(2,minmax(0,1fr))}
+.dp-n{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:2px;padding:10px 14px;border-radius:12px;background:var(--soft);text-align:left;color:var(--ink);font:inherit;border:0;width:100%;min-width:0;align-self:stretch;height:100%;box-sizing:border-box}
+.dp-n b{font-size:24px;font-weight:800;line-height:1.2}.dp-n small{color:var(--ink2);font-size:13px}
+.dp-n.dp-warn{background:var(--lows)}.dp-n.dp-warn b{color:var(--low)}button.dp-n:hover{box-shadow:0 2px 10px rgba(20,40,90,.14)}
+.dp-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.dp-v{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--panel);text-align:left;color:var(--ink)}
+.dp-v{font:inherit;width:100%}.dp-v:hover{border-color:var(--brand)}.dp-v.empty{background:var(--soft);align-self:start}
+.dp-vh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}.dp-vh b{font-size:16px}.dp-vh small{color:var(--ink2)}
+.dp-load{display:block}.dp-lh{display:flex;justify-content:space-between;align-items:baseline}.dp-lh b{font-size:22px}
+.dp-bar{display:block;height:10px;border-radius:6px;background:var(--soft);overflow:hidden;margin:4px 0}.dp-bar i{display:block;height:100%;border-radius:6px}
+.dp-slot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:13.5px}.dp-slot small{margin-left:auto;color:var(--ink2)}
+.dp-st{padding:2px 8px;border-radius:7px;font-size:12px;font-weight:700;color:#fff}
+.dp-st.none{background:#8793A0}.dp-st.wait{background:#E98A15}.dp-st.run{background:#2F6FDB}.dp-st.done{background:#1E9E5A}
+.dp-un{margin-top:14px}.dp-un>b{display:block;margin:0 0 6px}.dp-more{padding:10px 14px;color:var(--ink3);font-size:13px}
+
+/* -gg：只有 1～2 台車時，卡片平分寬度（手機一欄） */
+.dp-grid.n1{grid-template-columns:minmax(0,1fr)}.dp-grid.n2{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[data-ui="phone"] .dp-grid.n2{grid-template-columns:minmax(0,1fr)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<style id="senior-static">
+/* ===== -gh：長輩友善模式（<html data-senior="1">）。小字放大的部分由程式依全站樣式表自動產生（id=senior-fonts） ===== */
+:root[data-senior="1"]{--bg:#F1F4F9;--ink:#000;--ink2:#1B2530;--ink3:#38444F;--line:#6F7E8E;--soft:#E6ECF4;--brand:#0A44A0;--brands:#D0E0F8;--ok:#0A6738;--low:#7F4300;--zero:#9E2418;--oks:#CFEBD9;--lows:#F8E0B5;--zeros:#F4CFC9}
+@media (prefers-color-scheme: dark){:root[data-senior="1"]:not([data-theme="light"]){--bg:#000;--panel:#10161C;--ink:#fff;--ink2:#E9EEF3;--ink3:#CBD5DF;--line:#8798AB;--soft:#1B242D;--brand:#8DBFFF;--brandi:#001634;--brands:#14305A;--ok:#7BE0A8;--low:#FFC766;--zero:#FF9A8A;--oks:#12402B;--lows:#47340F;--zeros:#4A2420}}
+:root[data-senior="1"][data-theme="dark"]{--bg:#000;--panel:#10161C;--ink:#fff;--ink2:#E9EEF3;--ink3:#CBD5DF;--line:#8798AB;--soft:#1B242D;--brand:#8DBFFF;--brandi:#001634;--brands:#14305A;--ok:#7BE0A8;--low:#FFC766;--zero:#FF9A8A;--oks:#12402B;--lows:#47340F;--zeros:#4A2420}
+html[data-senior="1"] body{line-height:1.6}
+html[data-senior="1"] :focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+html[data-senior="1"] .btn{height:60px;padding:0 24px;border-radius:14px;font-weight:700}
+html[data-senior="1"] .btn.sm{height:50px;padding:0 16px;border-radius:12px}
+html[data-senior="1"] .btn.ghost{border:2px solid var(--ink3)}
+html[data-senior="1"] .btn .i{width:24px;height:24px}
+html[data-senior="1"] input.in,html[data-senior="1"] select.in{height:60px;padding:0 14px;border:2px solid var(--ink3);border-radius:12px}
+html[data-senior="1"] textarea.in{min-height:120px;padding:12px 14px;border:2px solid var(--ink3);border-radius:12px}
+html[data-senior="1"] .chip{min-height:52px;padding:8px 20px;border:2px solid var(--ink3)}
+html[data-senior="1"] .ic{width:54px;height:54px;border-radius:14px}
+html[data-senior="1"] .ic .i{width:28px;height:28px}
+html[data-senior="1"] .ic.sm{width:44px;height:44px}
+html[data-senior="1"] .row{padding:18px 16px;min-height:68px}
+html[data-senior="1"] .check{padding:10px 0;gap:14px}
+html[data-senior="1"] .check input,html[data-senior="1"] input[type="checkbox"],html[data-senior="1"] input[type="radio"]{width:30px;height:30px;flex:none;accent-color:var(--brand)}
+html[data-senior="1"] label>input[type="checkbox"]{margin-right:10px}
+html[data-senior="1"] .nav button{padding:10px 0 9px;gap:3px;color:var(--ink2)}
+html[data-senior="1"] .nav button[aria-current="page"]{color:var(--brand)}
+html[data-senior="1"] .nav .emo{opacity:1}
+html[data-senior="1"] .page{padding-bottom:150px}
+html[data-senior="1"] .userchip{max-width:150px;min-height:44px}
+html[data-senior="1"] .todo-more{color:var(--brand);border:2px solid var(--brand);background:var(--panel)}
+html[data-senior="1"] .sn-opt{padding:12px 0 4px}
+html[data-senior="1"] input.in[style*="height"],html[data-senior="1"] select.in[style*="height"],html[data-senior="1"] .btn[style*="height"]{height:60px!important}
+html[data-senior="1"] input.in[type="month"],html[data-senior="1"] input.in[type="date"],html[data-senior="1"] input.in[type="time"]{max-width:none!important;min-width:min(100%,250px)}
+html[data-senior="1"] .top h1{min-width:0;flex:1 1 auto}
+html[data-senior="1"][data-ui="phone"] .userchip{max-width:112px}
+/* 手機：兩欄並排的欄位改成一欄（字和輸入框都變大了，兩欄會擠在一起） */
+html[data-senior="1"][data-ui="phone"] .f2,html[data-senior="1"][data-ui="phone"] [style*="grid-template-columns:1fr 1fr"],html[data-senior="1"][data-ui="phone"] [style*="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"]{grid-template-columns:minmax(0,1fr)!important}
+/* 精簡首頁 */
+.sn-home{max-width:900px}
+.sn-hello{padding:10px 2px 6px}.sn-hello h2{font-size:30px;font-weight:800;line-height:1.3}.sn-hello p{font-size:21px;color:var(--ink2);margin-top:2px}
+.sn-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.sn-tile{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:140px;padding:16px 8px;border-radius:20px;background:var(--panel);border:2px solid var(--ink3);color:var(--ink);text-align:center}
+.sn-tile:active{background:var(--brands)}
+.sn-tile.all{background:var(--brands);border-color:var(--brand)}
+.sn-emo{font-size:48px;line-height:1}
+.sn-l{font-size:23px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+html[data-ui="tablet"] .sn-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+html[data-ui="laptop"] .sn-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+html[data-senior="1"] [style*="font-size:9px"],html[data-senior="1"] [style*="font-size: 9px"]{font-size:15px!important}
+html[data-senior="1"] [style*="font-size:9.5px"],html[data-senior="1"] [style*="font-size: 9.5px"]{font-size:15px!important}
+html[data-senior="1"] [style*="font-size:10px"],html[data-senior="1"] [style*="font-size: 10px"]{font-size:15px!important}
+html[data-senior="1"] [style*="font-size:10.5px"],html[data-senior="1"] [style*="font-size: 10.5px"]{font-size:15px!important}
+html[data-senior="1"] [style*="font-size:11px"],html[data-senior="1"] [style*="font-size: 11px"]{font-size:15px!important}
+html[data-senior="1"] [style*="font-size:11.5px"],html[data-senior="1"] [style*="font-size: 11.5px"]{font-size:15px!important}
+html[data-senior="1"] [style*="font-size:12px"],html[data-senior="1"] [style*="font-size: 12px"]{font-size:15px!important}
+html[data-senior="1"] [style*="font-size:12.5px"],html[data-senior="1"] [style*="font-size: 12.5px"]{font-size:16px!important}
+html[data-senior="1"] [style*="font-size:13px"],html[data-senior="1"] [style*="font-size: 13px"]{font-size:17px!important}
+html[data-senior="1"] [style*="font-size:13.5px"],html[data-senior="1"] [style*="font-size: 13.5px"]{font-size:17px!important}
+html[data-senior="1"] [style*="font-size:14px"],html[data-senior="1"] [style*="font-size: 14px"]{font-size:18px!important}
+html[data-senior="1"] [style*="font-size:14.5px"],html[data-senior="1"] [style*="font-size: 14.5px"]{font-size:18px!important}
+html[data-senior="1"] [style*="font-size:15px"],html[data-senior="1"] [style*="font-size: 15px"]{font-size:19px!important}
+html[data-senior="1"] [style*="font-size:15.5px"],html[data-senior="1"] [style*="font-size: 15.5px"]{font-size:20px!important}
+html[data-senior="1"] [style*="font-size:16px"],html[data-senior="1"] [style*="font-size: 16px"]{font-size:20px!important}
+html[data-senior="1"] [style*="font-size:16.5px"],html[data-senior="1"] [style*="font-size: 16.5px"]{font-size:21px!important}
+html[data-senior="1"] [style*="font-size:17px"],html[data-senior="1"] [style*="font-size: 17px"]{font-size:22px!important}
+html[data-senior="1"] [style*="font-size:17.5px"],html[data-senior="1"] [style*="font-size: 17.5px"]{font-size:22px!important}
+html[data-senior="1"] [style*="font-size:18px"],html[data-senior="1"] [style*="font-size: 18px"]{font-size:23px!important}
+html[data-senior="1"] [style*="font-size:18.5px"],html[data-senior="1"] [style*="font-size: 18.5px"]{font-size:22px!important}
+html[data-senior="1"] [style*="font-size:19px"],html[data-senior="1"] [style*="font-size: 19px"]{font-size:22px!important}
+html[data-senior="1"] [style*="font-size:19.5px"],html[data-senior="1"] [style*="font-size: 19.5px"]{font-size:23px!important}
+html[data-senior="1"] [style*="font-size:20px"],html[data-senior="1"] [style*="font-size: 20px"]{font-size:24px!important}
+html[data-senior="1"] [style*="font-size:20.5px"],html[data-senior="1"] [style*="font-size: 20.5px"]{font-size:24px!important}
+html[data-senior="1"] [style*="font-size:21px"],html[data-senior="1"] [style*="font-size: 21px"]{font-size:25px!important}
+html[data-senior="1"] [style*="font-size:21.5px"],html[data-senior="1"] [style*="font-size: 21.5px"]{font-size:25px!important}
+html[data-senior="1"] [style*="font-size:22px"],html[data-senior="1"] [style*="font-size: 22px"]{font-size:26px!important}
+html[data-senior="1"] [style*="font-size:22.5px"],html[data-senior="1"] [style*="font-size: 22.5px"]{font-size:27px!important}
+html[data-senior="1"] [style*="font-size:23px"],html[data-senior="1"] [style*="font-size: 23px"]{font-size:27px!important}
+html[data-senior="1"] [style*="font-size:23.5px"],html[data-senior="1"] [style*="font-size: 23.5px"]{font-size:28px!important}
+html[data-senior="1"] [style*="font-size:24px"],html[data-senior="1"] [style*="font-size: 24px"]{font-size:28px!important}
+html[data-senior="1"] [style*="font-size:24.5px"],html[data-senior="1"] [style*="font-size: 24.5px"]{font-size:29px!important}
+html[data-senior="1"] [style*="font-size:25px"],html[data-senior="1"] [style*="font-size: 25px"]{font-size:30px!important}
+html[data-senior="1"] [style*="font-size:25.5px"],html[data-senior="1"] [style*="font-size: 25.5px"]{font-size:30px!important}
+html[data-senior="1"] [style*="font-size:26px"],html[data-senior="1"] [style*="font-size: 26px"]{font-size:31px!important}
+html[data-senior="1"] [style*="font-size:26.5px"],html[data-senior="1"] [style*="font-size: 26.5px"]{font-size:29px!important}
+html[data-senior="1"] [style*="font-size:27px"],html[data-senior="1"] [style*="font-size: 27px"]{font-size:29px!important}
+html[data-senior="1"] [style*="font-size:27.5px"],html[data-senior="1"] [style*="font-size: 27.5px"]{font-size:30px!important}
+html[data-senior="1"] [style*="font-size:28px"],html[data-senior="1"] [style*="font-size: 28px"]{font-size:30px!important}
+html[data-senior="1"] [style*="font-size:28.5px"],html[data-senior="1"] [style*="font-size: 28.5px"]{font-size:31px!important}
+html[data-senior="1"] [style*="font-size:29px"],html[data-senior="1"] [style*="font-size: 29px"]{font-size:31px!important}
+html[data-senior="1"] [style*="font-size:29.5px"],html[data-senior="1"] [style*="font-size: 29.5px"]{font-size:32px!important}
+html[data-senior="1"] [style*="font-size:30px"],html[data-senior="1"] [style*="font-size: 30px"]{font-size:32px!important}
+html[data-senior="1"] [style*="font-size:30.5px"],html[data-senior="1"] [style*="font-size: 30.5px"]{font-size:33px!important}
+html[data-senior="1"] [style*="font-size:31px"],html[data-senior="1"] [style*="font-size: 31px"]{font-size:33px!important}
+html[data-senior="1"] [style*="font-size:31.5px"],html[data-senior="1"] [style*="font-size: 31.5px"]{font-size:34px!important}
+html[data-senior="1"] [style*="font-size:32px"],html[data-senior="1"] [style*="font-size: 32px"]{font-size:35px!important}
+html[data-senior="1"] [style*="font-size:32.5px"],html[data-senior="1"] [style*="font-size: 32.5px"]{font-size:35px!important}
+html[data-senior="1"] [style*="font-size:33px"],html[data-senior="1"] [style*="font-size: 33px"]{font-size:36px!important}
+html[data-senior="1"] [style*="font-size:33.5px"],html[data-senior="1"] [style*="font-size: 33.5px"]{font-size:36px!important}
+html[data-senior="1"] [style*="font-size:34px"],html[data-senior="1"] [style*="font-size: 34px"]{font-size:37px!important}
+html[data-senior="1"] [style*="font-size:34.5px"],html[data-senior="1"] [style*="font-size: 34.5px"]{font-size:37px!important}
+html[data-senior="1"] [style*="font-size:35px"],html[data-senior="1"] [style*="font-size: 35px"]{font-size:38px!important}
+html[data-senior="1"] [style*="font-size:35.5px"],html[data-senior="1"] [style*="font-size: 35.5px"]{font-size:38px!important}
+html[data-senior="1"] [style*="font-size:36px"],html[data-senior="1"] [style*="font-size: 36px"]{font-size:39px!important}
+html[data-senior="1"] [style*="font-size:36.5px"],html[data-senior="1"] [style*="font-size: 36.5px"]{font-size:39px!important}
+html[data-senior="1"] [style*="font-size:37px"],html[data-senior="1"] [style*="font-size: 37px"]{font-size:40px!important}
+html[data-senior="1"] [style*="font-size:37.5px"],html[data-senior="1"] [style*="font-size: 37.5px"]{font-size:41px!important}
+html[data-senior="1"] [style*="font-size:38px"],html[data-senior="1"] [style*="font-size: 38px"]{font-size:41px!important}
+html[data-senior="1"] [style*="font-size:38.5px"],html[data-senior="1"] [style*="font-size: 38.5px"]{font-size:42px!important}
+html[data-senior="1"] [style*="font-size:39px"],html[data-senior="1"] [style*="font-size: 39px"]{font-size:42px!important}
+html[data-senior="1"] [style*="font-size:39.5px"],html[data-senior="1"] [style*="font-size: 39.5px"]{font-size:43px!important}
+html[data-senior="1"] [style*="font-size:40px"],html[data-senior="1"] [style*="font-size: 40px"]{font-size:43px!important}
 </style>
 </head>
 <body>
@@ -598,6 +732,7 @@ function detectUi(p){
 const uiCurrent = () => { const pr = uiPref(); return pr === 'auto' ? detectUi() : pr; };
 function applyUi(){ const m = uiCurrent(), root = document.documentElement; if (root.dataset.ui !== m) root.dataset.ui = m; root.dataset.uiAuto = uiPref() === 'auto' ? '1' : '0'; return m; }
 applyUi();
+try { if (localStorage.getItem('uiSenior') === '1'){ document.documentElement.dataset.senior = '1'; seniorFontSheet(); } } catch (_) {}   /* -gh：長輩友善模式（上次的狀態；登入、資料載入後再依帳號校正） */
 { let t = null; const reUi = () => { const prev = document.documentElement.dataset.ui; applyUi(); if (document.documentElement.dataset.ui !== prev){ try { draw(); } catch (_) {} } }; const again = () => { clearTimeout(t); t = setTimeout(reUi, 120); }; window.addEventListener('resize', again); window.addEventListener('orientationchange', () => setTimeout(reUi, 250)); }
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'k'){ e.preventDefault(); if (typeof gateActive === 'function' && gateActive()) return; if (!document.querySelector('#layer .scrim') && typeof openPalette === 'function') openPalette(); return; }
@@ -1195,6 +1330,7 @@ function draw(d = new Set(['*'])){
   const app = $('#app');
   if (!S.__restored && ready()){ S.__restored = true; restoreLogin(); }
   devTouch();
+  syncSenior();
   if (devBlocked(app)) return;
   if (gateActive()){ renderLoginScreen(app); return; }
   if (!ready() && !S.fatal && !S.err && !S.isAdmin){ S.__loginEl = null; app.replaceChildren(h('div', {class:'loading', style:'padding-top:30vh', text:'載入資料中…'})); app.dataset.tab = 'loading'; const nv = document.getElementById('nav'); if (nv) nv.replaceChildren(); return; }
@@ -1315,6 +1451,7 @@ function homeTodo(){
   if ((can('pay') || S.isAdmin) && fxOn('handover')){ const todo = handPending(); if (todo.length){ const cash = r2(todo.reduce((a, g) => a + g.cash, 0)), nChk = todo.reduce((a, g) => a + g.checks.length, 0), old = Math.max(...todo.map(g => g.ageDays)); add('外務待簽收', old >= 1, '外務待簽收 ' + todo.length + ' 位', '現金 ' + money(cash) + '　支票 ' + nChk + ' 張' + (old >= 1 ? '　最久 ' + old + ' 天沒交' : ''), openHandover); } }
   if ((can('pay') || S.isAdmin) && fxOn('settle')){ const cp = Object.values(S.orders).filter(cashPending); if (cp.length){ const sum = r2(cp.reduce((a, o) => a + dueOf(o), 0)), old = cp.map(o => o.date || '').sort()[0]; add('銷貨收現待沖帳', old < today(), '銷貨收現待沖帳 ' + cp.length + ' 張', '合計 ' + money(sum) + '，收到現金後逐張按「沖帳」', openCashPending); } }
   if ((can('sale') || can('stock') || S.isAdmin) && fxOn('returns')){ const open = Object.values(S.returns).filter(rtOpen); if (open.length){ const old = Math.max(...open.map(rtAge)), late = open.filter(r => rtAge(r) >= rtWarnDays()).length; add('待處理退貨', late > 0, '待處理退貨 ' + open.length + ' 筆', late ? late + ' 筆已超過 ' + rtWarnDays() + ' 天沒動（最久 ' + old + ' 天）' : '最久 ' + old + ' 天', openReturnMgmt); } }
+  if ((can('sale') || can('stock') || S.isAdmin) && fxOn('makeup')){ const rs = mkRounds(); if (rs.length){ const old = Math.max(...rs.map(r => daysBetween(r.date || today(), today()))), unsch = rs.filter(r => !assignedMap()[r.key]).length; add('待補送缺件', old >= 3, '待補送缺件 ' + rs.length + ' 張', '最久已等 ' + old + ' 天' + (unsch ? '，' + unsch + ' 張還沒排車' : '，都已排車'), openMissList); } }   /* -gi */
   if (tabAllowed('acc') && fxOn('notes')){ const due = Object.values(S.notes).filter(n => NOTE_OPEN.has(n.status) && daysBetween(today(), n.dueDate) <= 7); if (due.length){ const over = due.filter(n => daysBetween(today(), n.dueDate) < 0).length, first = due.map(n => n.dueDate).sort()[0]; add('近期到期票據', over > 0, '近期到期票據 ' + due.length + ' 張', over ? over + ' 張已過到期日' : '最早 ' + mdw(first) + ' 到期', () => { S.tab = 'acc'; S.ui.accSeg = 'note'; draw(); }); } }
   if (can('stock') && fxOn('replenish') && replenOn()){ const pl = replenPlan(); if (pl.rows.length) add('調庫補貨提示', false, whName(pl.dst) + ' 有 ' + pl.rows.length + ' 項低於安全庫存', '可以依規則從「' + whName(pl.src) + '」調庫補貨', openReplenish); }
   if ((can('stock') || S.isAdmin) && fxOn('cycleCount')){ const open = Object.values(S.counts).find(x => x.status === 'open' && x.cycle);
@@ -1323,10 +1460,10 @@ function homeTodo(){
   S.__todoN = it.length; if (S.__bellN){ S.__bellN.textContent = String(it.length); S.__bellN.hidden = !it.length; }   /* -gc：上方列的鈴鐺數字 */
   const urg = it.filter(x => x.urgent), rest = it.filter(x => !x.urgent), all = [...urg, ...rest];
   if (!it.length) return h('section', {class:'sec todo-sec', 'aria-label':'待辦事項'}, h('div', {class:'panel pad todo-none', text:'✓ 目前沒有待辦事項'}));
-  const lap = document.documentElement.dataset.ui === 'laptop', cut = lap && !S.ui.todoAll && all.length > TODO_LAP_MAX;
+  const lap = document.documentElement.dataset.ui === 'laptop', sn = seniorOn(), maxN = sn ? 4 : TODO_LAP_MAX, cut = (lap || sn) && !S.ui.todoAll && all.length > maxN;
   return h('section', {class:'sec todo-sec', 'aria-label':'待辦事項'}, h('div', {class:'sec-h'}, h('h2', null, '待辦事項', h('span', {class:'todo-n' + (urg.length ? '' : ' calm'), 'aria-label':'待辦數', text:String(it.length)})),
-      lap && all.length > TODO_LAP_MAX ? h('button', {class:'btn plain sm todo-more', 'aria-label':'待辦事項查看更多', onclick:() => { S.ui.todoAll = !S.ui.todoAll; draw(); }}, cut ? '查看更多 ›' : '收合 ‹') : null),
-    h('div', {class:'panel todo'}, (cut ? all.slice(0, TODO_LAP_MAX) : all).map(x => h('button', {class:'row todo-row' + (x.urgent ? ' urgent' : ''), 'aria-label':x.key, 'data-c':todoDot(x), onclick:x.act},
+      (lap || sn) && all.length > maxN ? h('button', {class:'btn plain sm todo-more', 'aria-label':'待辦事項查看更多', onclick:() => { S.ui.todoAll = !S.ui.todoAll; draw(); }}, cut ? (sn ? '再看 ' + (all.length - maxN) + ' 項 ›' : '查看更多 ›') : (sn ? '只看前 4 項 ‹' : '收合 ‹')) : null),
+    h('div', {class:'panel todo'}, (cut ? all.slice(0, maxN) : all).map(x => h('button', {class:'row todo-row' + (x.urgent ? ' urgent' : ''), 'aria-label':x.key, 'data-c':todoDot(x), onclick:x.act},
       h('span', {style:'min-width:0'}, h('b', {text:x.title}), x.sub ? [h('br'), h('small', {class:x.urgent ? 'overdue' : 'hint', text:x.sub})] : null), h('small', {class:'chev', text:'›'})))));
 }
 function orderRow(o){
@@ -1341,6 +1478,53 @@ function orderRow(o){
       o.status === 'void' ? h('small', {text:'已作廢'}) : ((due > 0.004 || due < -0.004) && !(buyT(o.type) && !see('cost')) ? h('small', {text:(codWaiting(o) ? '待送達 ' : (cashPending(o) ? '待沖帳 ' : '未結 ')) + money(due)}) : h('small', {text:o.date}))));
 }
 
+/* ================= -gf：首頁「出車排程」卡片（配送管理的主要資訊）================= */
+const DP_MAX_VEH = 2;   /* -gg：首頁只列前 2 台貨車（順序同出車排程的車輛清單），其餘車輛不列 */
+const DP_ST = {none:'沒排單', wait:'尚未出車', run:'出車中', done:'已回來'};
+function dpSlotState(t, n){
+  if (!n) return {c:'none', t:DP_ST.none};
+  if (t.backTime) return {c:'done', t:DP_ST.done + (tripMin(t) !== null ? '（' + hmTxt(tripMin(t)) + '）' : '')};
+  if (t.outTime) return {c:'run', t:DP_ST.run + '，' + t.outTime + ' 出發'};
+  return {c:'wait', t:DP_ST.wait};
+}
+function dpVehicle(v, day){
+  const am = getTrip(day, v.id, 'am'), pm = getTrip(day, v.id, 'pm'), oa = am.stops.map(x => ordOf(x.orderId)).filter(Boolean), ob = pm.stops.map(x => ordOf(x.orderId)).filter(Boolean);
+  return {v, am, pm, oa, ob, fa:tripFacts(oa), fb:tripFacts(ob), all:tripFacts([...oa, ...ob]), L:vehLoad(v, day)};
+}
+function homeDispatch(){
+  if (!fxOn('dispatch') || !(can('sale') || can('stock') || S.isAdmin)) return null;
+  const vs = tripVehicles().slice(0, DP_MAX_VEH), off = S.ui.hmDay === 1 ? 1 : 0, day = addDays(today(), off), un = unassignedOrders(day, false);
+  if (!vs.length && !un.length) return null;
+  const rows = vs.map(v => dpVehicle(v, day)), used = rows.filter(r => r.all.n > 0), allO = rows.flatMap(r => [...r.oa, ...r.ob]);
+  const stores = new Set(allO.map(o => o.partnerId || o.id)).size, open = () => openDispatch({day}), dups = dupStops().length;
+  const slotRow = (label, f, st) => h('span', {class:'dp-slot'}, h('b', {text:label}), h('span', {class:'dp-st ' + st.c, text:st.t}), h('small', {text:f.n ? f.n + ' 張・' + f.stores + ' 家・' + num(f.vol) + ' 才' : '—'}));
+  const card = r => {
+    const has = r.all.n > 0, drv = [...new Set([r.oa.length ? tripDriver(r.am) : '', r.ob.length ? tripDriver(r.pm) : ''].filter(Boolean))].join('、') || vehDriver(r.v) || '未指定';
+    const merged = r.L.merged && has, st = merged ? dpSlotState({outTime:r.am.outTime, backTime:r.pm.backTime}, r.all.n) : null;
+    return h('button', {class:'dp-v' + (has ? '' : ' empty'), 'aria-label':'出車 ' + vehLabel(r.v), 'data-vid':r.v.id, onclick:open},
+      h('span', {class:'dp-vh'}, h('b', {text:vehLabel(r.v)}), h('small', {text:'駕駛：' + drv})),
+      has ? [
+        r.L.cap ? h('span', {class:'dp-load', 'aria-label':'載貨量 ' + vehLabel(r.v)}, h('span', {class:'dp-lh'}, h('small', {text:'載貨量'}), h('b', {style:'color:' + pctColor(r.L.pct), text:pctTxt(r.L.pct) + (r.L.pct > 100 ? ' ⚠ 超載' : '')})),
+          h('span', {class:'dp-bar'}, h('i', {style:'width:' + Math.min(r.L.pct, 100) + '%;background:' + pctColor(r.L.pct)})),
+          h('small', {class:'hint', text:num(r.L.peak) + ' 才 ÷ 車斗 ' + num(r.L.cap) + ' 才' + (r.L.merged ? '（全天合併一趟）' : '')}))
+          : h('small', {class:'hint', text:'還沒設定車斗尺寸，無法算載貨量'}),
+        merged ? slotRow('全天', r.all, st) : [slotRow('上午', r.fa, dpSlotState(r.am, r.oa.length)), slotRow('下午', r.fb, dpSlotState(r.pm, r.ob.length))],
+        h('small', {class:'hint', text:'地區：' + (r.all.regions.length ? r.all.regions.join('、') : '未填') + (r.all.noVol ? '　⚠ 有商品沒填材積' : '')})]
+      : h('small', {class:'hint', text:'這天沒有排單'}));
+  };
+  const nBox = (t, v, k, act) => h(act ? 'button' : 'div', {class:'dp-n ' + (k || ''), 'aria-label':'出車排程 ' + t, onclick:act || null}, h('b', {text:v}), h('small', {text:t}));
+  return h('section', {class:'sec hm-dp', 'aria-label':'出車排程'},
+    h('div', {class:'sec-h'}, h('h2', null, '出車排程', h('small', {class:'dp-date', 'aria-label':'出車日期', text:day.replace(/-/g, '/') + '（' + WDN[new Date(day + 'T00:00:00').getDay()] + '）'})),
+      h('span', {class:'dp-ctl'}, h('span', {class:'chips', style:'padding:0'}, [['今天', 0], ['明天', 1]].map(([t, n]) => h('button', {class:'chip', 'aria-pressed':off === n, 'aria-label':'出車排程 ' + t, onclick:() => { S.ui.hmDay = n; draw(); }}, t))),
+        h('button', {class:'btn ghost sm', 'aria-label':'開啟出車排程', onclick:open}, '出車排程 ›'))),
+    h('div', {class:'panel pad'},
+      h('div', {class:'dp-sum'}, nBox('出車車輛', used.length + ' 台'), nBox('配送單據', allO.length + ' 張'), nBox('配送店家', stores + ' 家'), nBox('還沒排車', un.length + ' 張', un.length ? 'dp-warn' : '', un.length ? open : null)),
+      dups ? h('div', {class:'note bad', style:'margin:0 0 10px', 'aria-label':'重複指派警告', text:'⚠ 有 ' + dups + ' 張單據被重複指派到不同車趟，請到出車排程修正。'}) : null,
+      rows.length ? h('div', {class:'dp-grid n' + rows.length}, rows.map(card)) : h('div', {class:'note', text:'還沒有貨車。請先到「全部功能 → 配送與車輛 → 車輛管理」新增車輛。'}),
+      un.length ? h('div', {class:'dp-un', 'aria-label':'還沒排車的單據'}, h('b', {text:'還沒排車的單據（' + un.length + ' 張）'}),
+        h('div', {class:'panel'}, un.slice(0, 5).map(o => h('button', {class:'row', 'aria-label':'還沒排車 ' + (o.no || o.id), onclick:open}, h('span', {style:'min-width:0'}, h('b', null, isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o.no || '', o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:(orderRegion(o) || '未填地區') + '　' + money(o.total || 0)})), h('small', {class:'chev', text:'排車 ›'}))),
+          un.length > 5 ? h('div', {class:'dp-more', text:'還有 ' + (un.length - 5) + ' 張，請到出車排程查看'}) : null)) : null));
+}
 /* ================= -gc：首頁新版面（參考圖）================= */
 Object.assign(ICONS, {
   kco:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M9.5 15l2 2 3.5-3.5"/>',
@@ -1355,7 +1539,7 @@ Object.assign(ICONS, {
   print:'<path d="M7 9V4h10v5"/><path d="M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2"/><rect x="7" y="14" width="10" height="6" rx="1"/>'
 });
 const TODO_LAP_MAX = 6;
-const TODO_DOT = {'待覆核單據':'orange', '待收貨採購單':'orange', '外務待簽收':'orange', '待處理退貨':'orange', '循環盤點':'blue', '採購建議':'green', '調庫補貨提示':'green', '近期到期票據':'orange'};
+const TODO_DOT = {'待覆核單據':'orange', '待收貨採購單':'orange', '外務待簽收':'orange', '待處理退貨':'orange', '待補送缺件':'orange', '循環盤點':'blue', '採購建議':'green', '調庫補貨提示':'green', '近期到期票據':'orange'};
 const todoDot = x => x.urgent ? 'red' : (TODO_DOT[x.key] || (/稅/.test(x.key) ? 'purple' : 'blue'));
 const navMini = () => { try { return localStorage.getItem('uiNavMini') === '1'; } catch (_) { return false; } };
 const setNavMini = v => { try { localStorage.setItem('uiNavMini', v ? '1' : '0'); } catch (_) {} document.documentElement.dataset.nav = v ? 'mini' : ''; };
@@ -1502,16 +1686,62 @@ function recentDocs(){
     h('div', {class:'panel hm-recent-list'}, recent.map(orderRow)));
   return sec;
 }
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {homeForTest:{kpiData, homeKpis, salesTrend, trendChart, homeStats, recentDocs, docStatus, docTr, homeTodo, todoDot, homeTitle, navMini, setNavMini, fmtAxis, niceStep}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {homeForTest:{DP_MAX_VEH, homeDispatch, dpVehicle, dpSlotState, kpiData, homeKpis, salesTrend, trendChart, homeStats, recentDocs, docStatus, docTr, homeTodo, todoDot, homeTitle, navMini, setNavMini, fmtAxis, niceStep}}); } catch (_) {}
+/* ================= -gh：長輩友善模式 =================
+   綁帳號：管理員在「使用者權限管理」每位使用者那一列開關（存在 settings/roles 的 assign[帳號].senior），登入後自動套用，換裝置也跟著。
+   套用方式：<html data-senior="1">——字放大、按鈕與輸入框加大加高、高對比配色、首頁精簡（待辦＋大按鈕）。 */
+const SENIOR_TILES = 7;   /* 首頁大按鈕：最多 7 個常用功能 ＋「全部功能」 */
+const seniorOn = () => { if (S.__seniorOverride !== undefined && S.__seniorOverride !== null) return !!S.__seniorOverride; return !!myAssign().senior; };
+function syncSenior(){
+  if (S.__seniorOverride === undefined || S.__seniorOverride === null){ if (!ready() || gateActive()) return; }   /* 還沒登入、資料還沒載入：維持上次的狀態 */
+  const on = seniorOn(), root = document.documentElement;
+  if ((root.dataset.senior === '1') !== on){ if (on) root.dataset.senior = '1'; else delete root.dataset.senior; }
+  try { localStorage.setItem('uiSenior', on ? '1' : '0'); } catch (_) {}
+  if (on) seniorFontSheet();
+}
+/* 把全站所有「小字」依比例放大：讀目前的樣式表，每條有 px 字體大小的規則，各產生一條「長輩友善模式」下的放大版（列印用的不動）。 */
+function seniorFontSheet(){
+  if (document.getElementById('senior-fonts') || !document.head) return;
+  const sc = px => px <= 18 ? Math.max(15, Math.round(px * 1.27)) : px <= 26 ? Math.round(px * 1.18) : Math.round(px * 1.08);
+  const split = str => { const out = []; let dp = 0, q = '', cur = ''; for (const ch of str){ if (q){ cur += ch; if (ch === q) q = ''; continue; } if (ch === '"' || ch === "'"){ q = ch; cur += ch; continue; } if (ch === '(' || ch === '[') dp++; else if (ch === ')' || ch === ']') dp--; if (ch === ',' && dp === 0){ out.push(cur.trim()); cur = ''; } else cur += ch; } if (cur.trim()) out.push(cur.trim()); return out; };
+  const pre = sel => /^html(?![\w-])/.test(sel) ? sel.replace(/^html/, 'html[data-senior="1"]') : /^:root(?![\w-])/.test(sel) ? sel.replace(/^:root/, ':root[data-senior="1"]') : 'html[data-senior="1"] ' + sel;
+  const walk = (rules, out) => { for (const r of rules){
+    if (r.type === 1){ const m = /^([\d.]+)px$/.exec(r.style.getPropertyValue('font-size') || ''); if (m && !/data-senior/.test(r.selectorText)) out.push(split(r.selectorText).map(pre).join(',') + '{font-size:' + sc(parseFloat(m[1])) + 'px!important}'); }
+    else if ((r.type === 4 || r.type === 12) && r.cssRules){ const cond = r.type === 4 ? (r.media && r.media.mediaText) || '' : r.conditionText || ''; if (r.type === 4 && /print/i.test(cond)) continue; const inner = []; walk(r.cssRules, inner); if (inner.length) out.push((r.type === 4 ? '@media ' : '@supports ') + cond + '{' + inner.join('') + '}'); } } };
+  const out = [];
+  for (const sh of document.styleSheets){ if (sh.ownerNode && /^senior/.test(sh.ownerNode.id || '')) continue; let rules; try { rules = sh.cssRules; } catch (_) { continue; } if (!rules) continue; walk(rules, out); }
+  const st = document.createElement('style'); st.id = 'senior-fonts'; st.textContent = out.join('\n'); document.head.append(st);
+}
+function seniorTiles(){
+  const all = menuFlat(), by = l => all.find(i => i.label === l), items = menuPins().map(by).filter(Boolean).slice(0, SENIOR_TILES);
+  return h('section', {class:'sec sn-sec', 'aria-label':'常用功能'},
+    h('div', {class:'sec-h'}, h('h2', {text:'常用功能'}), h('button', {class:'btn ghost sm', 'aria-label':'編輯常用功能', onclick:openFavEdit}, '✎ 編輯')),
+    h('div', {class:'sn-grid'},
+      items.map(i => h('button', {class:'sn-tile', 'aria-label':'常用 ' + i.label, onclick:() => runMenu(i)}, emo(menuEmoji(i.label, i.group), 'sn-emo'), h('span', {class:'sn-l', text:i.label}))),
+      h('button', {class:'sn-tile all', 'aria-label':'全部功能', onclick:() => { S.tab = 'more'; S.ui.moreOpen = ''; window.scrollTo(0, 0); draw(); }}, emo('📂', 'sn-emo'), h('span', {class:'sn-l', text:'全部功能'}))));
+}
+function seniorHome(){
+  const page = h('div', {class:'wrap page sn-home'}), nm = whoTxt(), t = today(), d = new Date(t + 'T00:00:00');
+  page.append(h('div', {class:'sn-hello', 'aria-label':'問候'}, h('h2', {text:'您好' + (nm ? '，' + nm : '')}), h('p', {'aria-label':'今天日期', text:t.replace(/-/g, '/') + '（星期' + WDN[d.getDay()] + '）'})));
+  { const qp = quickPunchCard(); if (qp) page.append(qp); }
+  { const dc = driverHomeCard(); if (dc) page.append(dc); }
+  page.append(h('div', {class:'hm-todo-w'}, homeTodo()));
+  page.append(seniorTiles());
+  return page;
+}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {seniorForTest:{seniorOn, syncSenior, seniorHome, seniorTiles, seniorFontSheet, SENIOR_TILES, openRoles}}); } catch (_) {}
+
 function pHome(){
+  if (seniorOn()) return seniorHome();   /* -gh：長輩友善模式的精簡首頁 */
   const page = h('div', {class:'wrap page'});
   page.append(homeTitle());
   { const kp = homeKpis(); if (kp) page.append(kp); }   /* -gc：最上面 4 張彩色摘要卡 */
   page.append(h('div', {class:'hm-row'}, h('div', {class:'hm-todo-w'}, homeTodo()), h('div', {class:'hm-fav-w'}, homeFavGrid())));   /* 手機、平板：待辦在上；電腦：常用功能在左、待辦在右 */
   { const qp = quickPunchCard(); if (qp) page.append(qp); }
   { const dc = driverHomeCard(); if (dc) page.append(dc); }
+  page.append(recentDocs());   /* -gf：最近操作單據排在待辦事項後面 */
+  { const dp = homeDispatch(); if (dp) page.append(dp); }   /* -gf：出車排程 */
   { const hs = homeStats(); if (hs) page.append(hs); }
-  page.append(recentDocs());
   const more = h('div', {class:'hm-more'});
   { const sb = salesBoard(); if (sb) more.append(sb); }
   if (tabAllowed('acc') && (fxOn('ar') || fxOn('ap'))){
@@ -2582,7 +2812,7 @@ function openOrder(type, pre){
 }
 
 function openOrderDetail(id, opt){
-  liveSheet({title:'單據', onclose:opt && opt.onclose}, ['orders', 'partners', 'payments', 'names'], sh => {
+  liveSheet({title:'單據', onclose:opt && opt.onclose}, ['orders', 'partners', 'payments', 'names', 'trips'], sh => {
     const o = S.orders[id]; if (!o) return false;
     const T = TYPES[o.type] || TYPES.adjust, pt = S.partners[o.partnerId], isVoid = o.status === 'void', hideBuy = buyT(o.type) && !buyOn();
     ensureNames([o.by, o.voidBy, o.editedBy]);
@@ -2616,6 +2846,7 @@ function openOrderDetail(id, opt){
         h('b', {text:o.type === 'transfer' ? num(l.qty) + ' ' + (l.unit || '') : ((o.type === 'assembly' || o.type === 'disassembly') ? (l.sgn < 0 ? '−' : '+') + num(l.qty) + ' ' + (l.unit || '') : o.type === 'adjust' ? (l.qty > 0 ? '+' : '') + num(l.qty) + ' ' + (l.unit || '') : (hideBuy ? num(l.qty) + ' ' + (l.unit || '') : money(amtOf(l.qty, l.price))))})))),
       photoSection(o),
       (() => { const es = Object.values(S.derrors).filter(r => r.status !== 'void' && r.orderId === id), re = Object.values(S.derrors).filter(r => r.status !== 'void' && r.redeliverOrderId === id); return es.length || re.length ? [h('div', {class:'sec-h'}, h('h2', {text:'配送錯誤紀錄'})), h('div', {class:'panel', style:'margin-bottom:14px'}, [...es.map(r => h('button', {class:'row', onclick:() => openDErrDetail(r.id)}, h('span', {style:'text-align:left'}, h('b', {text:r.item + ' × ' + num(r.qty) + '　' + DE_CAUSE[r.cause]}), h('br'), h('small', {text:r.no + '　' + DE_RES[r.result] + (r.redeliverNo ? '：' + r.redeliverNo : '') + '　責任：' + (r.empName || '無')})), h('small', {text:'-' + money(r.amount || 0)}))), ...re.map(r => h('button', {class:'row', onclick:() => openDErrDetail(r.id)}, h('span', {style:'text-align:left'}, h('b', {text:'這張是 ' + r.orderNo + ' 的再度配送'}), h('br'), h('small', {text:r.item + ' × ' + num(r.qty) + '　' + r.no})), h('small', {class:'chev', text:'›'})))]) ] : null; })(),
+      mkSection(o),
       (() => { const rets = o.type === 'sale' ? Object.values(S.orders).filter(x => x.type === 'sale_return' && x.srcId === o.id && x.status !== 'void').sort(cmpOrd) : []; return rets.length ? [h('div', {class:'sec-h'}, h('h2', {text:'退貨紀錄（' + rets.length + '）'})), h('div', {class:'panel', style:'margin-bottom:14px'}, rets.map(orderRow))] : null; })(),
       (T.money && !hideBuy) ? h('div', {class:'panel pad', style:'margin-bottom:14px'},
         o.tax && o.type !== 'tax' ? kv('未稅銷售額', money(o.net)) : null, o.tax ? kv(o.type === 'tax' ? '營業稅' : '營業稅（' + (TAXT[o.taxType] || '') + '）', money(o.tax)) : null,
@@ -7881,13 +8112,168 @@ function deliveryHTML(rows, title, standalone){
   return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>送貨清單</title><style>@page{size:A4;margin:10mm}body{font:11pt "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#000}h1{font-size:16pt;margin:0 0 6px}h2{font-size:13pt;margin:14px 0 4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #444;padding:3px 5px;text-align:left;vertical-align:top;font-size:10pt}th{background:#eee}@media print{.bar{display:none}}</style></head><body>' +
     (standalone ? '<div class="bar" style="text-align:right"><button onclick="window.print()">列印</button></div>' : '') + '<h1>' + e(title) + '</h1>' + (body || '<p>沒有要送的單據</p>') + '</body></html>';
 }
+/* ---- -gi：登記缺件 ---- */
+function openMissReg(oid, opt){
+  opt = opt || {};
+  if (!S.canWrite) return toast('這個帳號是唯讀的，不能登記缺件');
+  const o0 = S.orders[oid]; if (!o0 || o0.type !== 'sale' || o0.status === 'void') return toast('找不到這張銷貨單，或這張單已作廢');
+  const via = opt.via === 'driver' ? 'driver' : 'office', av = mkLineAvail(o0), st = {qty:{}, note:''}, pt = S.partners[o0.partnerId] || {};
+  const sh = sheet({title:'登記缺件'});
+  let saving = false;
+  const sum = h('small', {class:'hint', 'aria-label':'缺件合計', style:'display:block;margin:8px 2px', text:'還沒填缺的數量'});
+  const save = h('button', {class:'btn grow', disabled:true, 'aria-label':'確定登記缺件', onclick:async () => {
+    if (saving) return;
+    const o = S.orders[oid]; if (!o) return toast('找不到這張銷貨單');
+    const list = mkLineAvail(o).filter(x => (st.qty[x.i] || 0) > 0);
+    if (!list.length) return toast('請填至少一項缺的數量');
+    const bad = list.find(x => st.qty[x.i] > x.avail + 1e-9); if (bad) return toast('「' + missName(bad.l) + '」最多只能登記缺 ' + num(bad.avail));
+    saving = true;
+    const open = missOpen(o), rd = open.length ? (open[0].rd || open[0].id) : mkNewId(), now = Date.now(), note = st.note.trim();
+    const recs = list.map(x => ({id:mkNewId() + x.i, pid:x.l.pid, name:missName(x.l), sku:x.l.sku || '', unit:missUnit(x.l), qty:r3(st.qty[x.i]), note, via, date:today(), at:now, by:S.meId || null, byName:myName(), status:'open', rd}));
+    const ok = await mkSave(oid, arr => [...arr, ...recs]);
+    saving = false;
+    if (ok){ toast('已登記缺件 ' + recs.length + ' 項，會出現在「缺件補送」待補送清單'); sh.forceClose(); if (opt.onDone) opt.onDone(); }
+  }}, '登記缺件');
+  const chk = () => { const n = av.filter(x => st.qty[x.i] > 0).length; sum.textContent = n ? '共 ' + n + ' 項缺件' : '還沒填缺的數量'; save.disabled = !n; };
+  const rows = av.map(x => { const full = x.avail > 0, nm = missName(x.l);
+    const inp = h('input', {class:'in', type:'text', inputmode:'decimal', placeholder:'0', autocomplete:'off', disabled:!full, 'aria-label':'缺幾件 ' + nm, style:'width:84px;text-align:right', onfocus:e => e.target.select(),
+      oninput:e => { const n = toNum(e.target.value); if (n > x.avail){ e.target.value = String(x.avail); st.qty[x.i] = x.avail; toast('「' + nm + '」最多只能缺 ' + num(x.avail)); } else st.qty[x.i] = n > 0 ? n : 0; chk(); }});
+    return h('div', {class:'row', style:'align-items:center'}, h('span', {style:'min-width:0'}, h('b', {text:nm}), h('br'), h('small', {class:'hint', text:(x.l.sku || '') + '　單上 ' + num(x.qty) + ' ' + missUnit(x.l) + (x.avail < x.qty ? '（已登記缺 ' + num(r3(x.qty - x.avail)) + '）' : '')})),
+      full ? h('span', {style:'display:flex;gap:6px;align-items:center'}, inp, h('button', {class:'btn ghost sm', 'aria-label':'整項缺 ' + nm, onclick:() => { inp.value = String(x.avail); st.qty[x.i] = x.avail; chk(); }}, '整項缺')) : h('small', {class:'hint', text:'已全部登記'})); });
+  put(sh.bodyEl, h('div', {class:'panel pad', style:'margin-bottom:10px'}, h('b', {class:'big', text:o0.no}), h('br'), h('small', {text:stopCust(o0) + '　' + deliveryOf(o0)})),
+    h('p', {class:'note', style:'margin-top:0', text:'填「缺幾件」就好，沒缺的不用填。登記後會出現在缺件補送清單，可以排進出車排程再送；庫存和帳款不會變動。'}),
+    av.length ? h('div', {class:'panel'}, rows) : h('div', {class:'panel empty', text:'這張單沒有商品可登記'}),
+    h('div', {class:'f', style:'margin-top:10px'}, h('label', {text:'備註（選填）'}), h('input', {class:'in', type:'text', placeholder:'例：車上沒裝到、倉庫缺貨、包裝破損', autocomplete:'off', 'aria-label':'缺件備註', oninput:e => { st.note = e.target.value; }})), sum);
+  sh.footEl.append(save);
+}
+/* ---- -gi：補送完成（可以只補到一部分，沒補到的留在待補送） ---- */
+function openMissDone(oid, rd, opt){
+  opt = opt || {};
+  if (!S.canWrite) return toast('這個帳號是唯讀的，不能標記補送完成');
+  const o0 = S.orders[oid]; if (!o0) return toast('找不到這張銷貨單');
+  const ms = missOpen(o0).filter(m => !rd || m.rd === rd);
+  if (!ms.length) return toast('這張單沒有待補送的缺件');
+  const st = {got:{}, date:opt.date && opt.date <= today() ? opt.date : today(), note:''}; ms.forEach(m => { st.got[m.id] = Number(m.qty) || 0; });
+  const ids = new Set(ms.map(m => m.id)), sh = sheet({title:'補送完成'});
+  let saving = false;
+  const rows = ms.map(m => { const q = Number(m.qty) || 0;
+    const inp = h('input', {class:'in', type:'text', inputmode:'decimal', value:String(q), autocomplete:'off', 'aria-label':'實際補送 ' + m.name, style:'width:84px;text-align:right', onfocus:e => e.target.select(),
+      oninput:e => { const n = toNum(e.target.value); if (n > q){ e.target.value = String(q); st.got[m.id] = q; toast('「' + m.name + '」最多補送 ' + num(q)); } else st.got[m.id] = n > 0 ? n : 0; }});
+    return h('div', {class:'row', style:'align-items:center'}, h('span', {style:'min-width:0'}, h('b', {text:m.name}), h('br'), h('small', {class:'hint', text:'缺 ' + num(q) + ' ' + (m.unit || '') + '　登記 ' + (m.date || '')})), h('span', {style:'display:flex;gap:6px;align-items:center'}, h('small', {text:'實送'}), inp)); });
+  const dIn = h('input', {class:'in', type:'date', value:st.date, max:today(), 'aria-label':'補送日期', onchange:e => { st.date = e.target.value || st.date; }});
+  put(sh.bodyEl, h('div', {class:'panel pad', style:'margin-bottom:10px'}, h('b', {class:'big', text:o0.no}), h('br'), h('small', {text:stopCust(o0)})),
+    h('p', {class:'note', style:'margin-top:0', text:'「實送」預設是缺的全部數量。如果這次只補到一部分，把數量改小，沒補到的會繼續留在待補送。'}),
+    h('div', {class:'panel'}, rows), h('div', {class:'f', style:'margin-top:10px'}, h('label', {text:'補送日期'}), dIn),
+    h('div', {class:'f', style:'margin-top:8px'}, h('label', {text:'備註（選填）'}), h('input', {class:'in', type:'text', autocomplete:'off', 'aria-label':'補送備註', oninput:e => { st.note = e.target.value; }})));
+  sh.footEl.append(h('button', {class:'btn grow', 'aria-label':'確認補送完成', onclick:async () => {
+    if (saving) return;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(st.date) || st.date > today()) return toast('補送日期不能是未來的日期');
+    if (!ms.some(m => st.got[m.id] > 0)) return toast('請至少填一項實際補送的數量（都還沒送到，就先不要按完成）');
+    saving = true;
+    const now = Date.now(), note = st.note.trim(), remain = mkNewId(), base = {doneDate:st.date, doneAt:now, doneBy:S.meId || null, doneByName:myName(), doneNote:note};
+    let left = 0;
+    const ok = await mkSave(oid, arr => { const out = [];
+      for (const m of arr){
+        if (m.status !== 'open' || !ids.has(m.id)){ out.push(m); continue; }
+        const g = Number(st.got[m.id]) || 0, q = Number(m.qty) || 0;
+        if (g >= q - 1e-9) out.push({...m, status:'done', ...base});
+        else if (g > 0){ out.push({...m, id:m.id + 'd', qty:r3(g), status:'done', ...base}); out.push({...m, qty:r3(q - g), rd:remain}); left++; }
+        else { out.push({...m, rd:remain}); left++; }
+      }
+      return out; });
+    saving = false;
+    if (ok){ toast(left ? '已記錄補送；還有 ' + left + ' 項沒補到，留在待補送' : '補送完成'); sh.forceClose(); if (opt.onDone) opt.onDone(); }
+  }}, '確認補送完成'));
+}
+async function openMissCancel(oid, mid){
+  const o = S.orders[oid], m = missOf(o).find(x => x.id === mid); if (!m || m.status !== 'open') return;
+  if (!(await dialog({title:'取消這筆缺件？', msg:'「' + m.name + '」缺 ' + num(m.qty) + ' ' + (m.unit || '') + ' 的紀錄會標成已取消，不會再出現在待補送。', ok:'取消這筆缺件', cancel:'先不要', danger:true}))) return;
+  let remain = 0;
+  const ok = await mkSave(oid, arr => { const out = arr.map(x => x.id === mid && x.status === 'open' ? {...x, status:'cancel', cancelAt:Date.now(), cancelBy:S.meId || null, cancelByName:myName()} : x); remain = out.filter(x => x.rd === m.rd && x.status === 'open').length; return out; });
+  if (ok){ if (!remain) await unscheduleMk(mkKey(oid, m.rd)); toast('已取消這筆缺件'); }
+}
+/* 銷貨單詳情：缺件補送區塊 */
+function mkSection(o){
+  if (!o || o.type !== 'sale' || o.status === 'void') return null;
+  const all = missOf(o).slice().sort((a, b) => (b.at || 0) - (a.at || 0)), canM = missMine();
+  if (!all.length && !canM) return null;
+  const open = all.filter(m => m.status === 'open'), rds = [...new Set(open.map(m => m.rd || m.id))], map = assignedMap();
+  const stat = m => m.status === 'open' ? h('span', {class:'soon', text:'待補送'}) : m.status === 'done' ? h('span', {class:'hint', text:'✓ 已補送 ' + (m.doneDate || '')}) : h('span', {class:'hint', text:'已取消'});
+  return [h('div', {class:'sec-h'}, h('h2', {text:'缺件補送' + (open.length ? '（待補 ' + open.length + ' 項）' : '')}), canM ? h('button', {class:'btn ghost sm', 'aria-label':'登記缺件', onclick:() => openMissReg(o.id, {via:'office'})}, '＋ 登記缺件') : null),
+    all.length ? h('div', {class:'panel', style:'margin-bottom:10px', 'aria-label':'缺件補送紀錄'}, all.map(m => h('div', {class:'row', style:'align-items:flex-start'},
+      h('span', {style:'min-width:0'}, h('b', {text:m.name + ' × ' + num(m.qty) + (m.unit ? ' ' + m.unit : '')}), h('br'), h('small', {class:'hint', text:'登記 ' + (m.date || '') + '　' + (m.byName || '') + (m.via === 'driver' ? '（送貨員標記）' : '（內勤登記）') + (m.note ? '　' + m.note : '')}), m.status === 'done' ? [h('br'), h('small', {class:'hint', text:'補送 ' + (m.doneDate || '') + (m.doneByName ? '　' + m.doneByName : '') + (m.doneNote ? '　' + m.doneNote : '')})] : null),
+      h('span', {style:'display:flex;flex-direction:column;gap:4px;align-items:flex-end'}, stat(m), m.status === 'open' && canM ? h('button', {class:'btn plain sm', 'aria-label':'取消缺件 ' + m.name, onclick:() => openMissCancel(o.id, m.id)}, '取消') : null)))) : h('div', {class:'note', style:'margin-bottom:10px', text:'還沒有缺件紀錄。送貨時發現少送，可以在這裡登記，之後排進出車排程補送。'}),
+    rds.length ? h('div', {class:'panel pad', style:'margin-bottom:14px', 'aria-label':'補送安排'}, rds.map(rd => { const tr = map[mkKey(o.id, rd)];
+      return h('div', {style:'display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0'}, h('span', {style:'min-width:0'}, h('b', {text:'補送安排　'}), tr ? '已排 ' + tr.date + ' ' + SLOTS[tr.slot] + ' ' + vehLabel(S.vehicles[tr.vehicleId]) : h('span', {class:'soon', text:'還沒排車（到出車排程排入）'})),
+        canM ? h('button', {class:'btn sm', 'aria-label':'補送完成', onclick:() => openMissDone(o.id, rd)}, '補送完成') : null); })) : (all.length ? h('div', {style:'height:4px'}) : null)];
+}
+/* 出車作業：每一站的「缺件」／「補送完成」按鈕 */
+function mkStopBtns(o){
+  if (!o || !S.canWrite) return null;
+  if (o.isMakeup) return o.makeupDone ? h('small', {class:'hint', style:'grid-column:1 / -1', text:'✓ 已補送'}) : h('div', {style:'grid-column:1 / -1;margin-top:6px'}, h('button', {class:'btn sm', 'aria-label':'補送完成 ' + o.no, onclick:() => openMissDone(o.baseId, o.rd)}, '補送完成'));
+  if (isCo(o) || o.type !== 'sale') return null;
+  const n = missOpen(o).length;
+  return h('div', {style:'grid-column:1 / -1;margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap'}, h('button', {class:'btn ghost sm', 'aria-label':'缺件 ' + o.no, onclick:() => openMissReg(o.id, {via:'driver'})}, '缺件'), n ? h('small', {class:'overdue', text:'已登記缺件 ' + n + ' 項，待補送'}) : null);
+}
+/* 送貨清單的一列：單據資料＋「缺件」（補送的那一列是「補送完成」） */
+function deliveryRowEl(r){
+  const info = h('button', {style:'min-width:0;text-align:left;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer', 'aria-label':'開啟單據 ' + r.no, onclick:() => openOrderDetail(r.baseId || r.id)},
+    h('b', null, r.makeup ? h('span', {class:'tag out', style:'margin-right:6px', text:'補'}) : null, r.no, r.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, r.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + r.cust),
+    h('br'), h('small', {text:r.addr || '（沒有送貨地址）'}), r.contact ? [h('br'), h('small', {text:r.contact})] : null, h('br'), h('small', {text:r.items}), r.tags ? [h('br'), h('small', {class:'soon', text:r.tags})] : null, r.missN ? [h('br'), h('small', {class:'overdue', 'aria-label':'缺件待補', text:'缺件待補 ' + r.missN + ' 項'})] : null);
+  const btn = !missMine() || (r.makeup && r.makeupDone) ? null : (r.makeup ? h('button', {class:'btn sm', 'aria-label':'補送完成 ' + r.no, onclick:() => openMissDone(r.baseId, r.rd)}, '補送完成') : h('button', {class:'btn ghost sm', 'aria-label':'登記缺件 ' + r.no, onclick:() => openMissReg(r.id, {via:'driver'})}, '缺件'));
+  return h('div', {class:'row', style:'align-items:flex-start'}, info, btn);
+}
+/* 出車排程：還沒排車的補送缺件 */
+function mkDispatchSec(U, vs){
+  const un = unassignedMakeups(); if (!un.length) return null;
+  return h('section', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:'待補送缺件（還沒排車）'}), h('small', {text:un.length + ' 張'})),
+    h('div', {class:'panel', 'aria-label':'待補送缺件'}, un.map(r => { const o = makeupOrd(r.key); if (!o) return null;
+      const s2 = h('select', {class:'in', 'aria-label':'補送排車 ' + o.no, style:'height:38px;width:150px', onchange:async e => { const [vid, slot] = e.target.value.split('|'); if (vid) await assignOrders(U.day, vid, slot, [r.key]); }}, h('option', {value:'', text:'排入…'}), ...vs.flatMap(v => Object.entries(SLOTS).map(([k, t]) => h('option', {value:v.id + '|' + k, text:t + ' ' + vehLabel(v)})))); s2.value = '';
+      return h('div', {class:'row', style:'align-items:center'}, h('span', {style:'min-width:0'}, h('b', null, mkTag(o), o.no, '　' + stopCust(o)), h('br'), h('small', {text:'登記 ' + r.date + '　' + (orderRegion(o) || '未填地區') + '　' + shipLine(o) + stopVolSfx(o)})), s2, U.items ? stopItemsEl(o) : null); })));
+}
+/* ---- -gi：缺件補送清單（待補送／已補送） ---- */
+function openMissList(){
+  if (!fxGate('makeup')) return;
+  if (!can('sale') && !can('stock') && !S.isAdmin) return toast('你的角色沒有這項操作的權限');
+  const U = {tab:'open', day:today()};
+  liveSheet({wide:{key:'misslist', on:true}, title:'缺件補送'}, ['orders', 'trips', 'partners', 'vehicles'], sh => {
+    const vs = tripVehicles(), rs = mkRounds(), map = assignedMap(), since = addDays(today(), -60), done = [];
+    for (const o of Object.values(S.orders || {})){ if (o.type !== 'sale') continue; const g = {}; for (const m of missOf(o)) if (m.status === 'done' && (m.doneDate || '') >= since) { const k = (m.doneAt || m.doneDate) + '|' + (m.rd || ''); (g[k] = g[k] || []).push(m); }; for (const ms of Object.values(g)) done.push({o, ms, date:ms[0].doneDate || '', by:ms[0].doneByName || ''}); }
+    done.sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(a.o.no).localeCompare(String(b.o.no)));
+    const itemsTxt = ms => ms.map(m => m.name + '×' + num(m.qty) + (m.unit || '')).join('、');
+    const chip = (k, t) => h('button', {class:'chip', 'aria-pressed':U.tab === k, 'aria-label':t, onclick:() => { U.tab = k; render('trips'); }}, t);
+    const dIn = h('input', {class:'in', type:'date', value:U.day, 'aria-label':'補送排車日期', onchange:e => { U.day = e.target.value || U.day; render('trips'); }});
+    const openRow = r => { const o = r.o, tr = map[r.key], wait = daysBetween(r.date || today(), today()), note = r.ms.map(m => m.note).filter(Boolean)[0] || '';
+      const sched = tr ? '已排 ' + tr.date + ' ' + SLOTS[tr.slot] + ' ' + vehLabel(S.vehicles[tr.vehicleId]) + (tripDriver(tr) ? '（' + tripDriver(tr) + '）' : '') : '還沒排車';
+      const sel = tr || !missMine() ? null : h('select', {class:'in', 'aria-label':'補送排車 ' + o.no, style:'height:38px;width:150px', onchange:async e => { const [vid, slot] = e.target.value.split('|'); if (vid) await assignOrders(U.day, vid, slot, [r.key]); }}, h('option', {value:'', text:'排入 ' + U.day.slice(5) + '…'}), ...vs.flatMap(v => Object.entries(SLOTS).map(([k, t]) => h('option', {value:v.id + '|' + k, text:t + ' ' + vehLabel(v)}))));
+      if (sel) sel.value = '';
+      return h('div', {class:'row', style:'align-items:flex-start'}, h('span', {style:'min-width:0'}, h('b', {text:o.no + '　' + stopCust(o)}), h('br'), h('small', {text:itemsTxt(r.ms)}), h('br'), h('small', {class:wait >= 3 ? 'overdue' : 'hint', text:'登記 ' + r.date + '（已等 ' + wait + ' 天）' + (r.ms.some(m => m.via === 'driver') ? '　送貨員標記' : '　內勤登記') + (note ? '　' + note : '')}), h('br'), h('small', {class:tr ? '' : 'soon', text:sched}), shipLine(o) ? [h('br'), h('small', {class:'hint', text:shipLine(o)})] : null),
+        h('span', {style:'display:flex;flex-direction:column;gap:6px;align-items:flex-end'}, sel, missMine() ? h('button', {class:'btn sm', 'aria-label':'補送完成 ' + o.no, onclick:() => openMissDone(o.id, r.rd)}, '補送完成') : null, h('button', {class:'btn ghost sm', 'aria-label':'看單據 ' + o.no, onclick:() => openOrderDetail(o.id)}, '看單據'))); };
+    const doneRow = g => h('div', {class:'row', style:'align-items:flex-start'}, h('span', {style:'min-width:0'}, h('b', {text:g.o.no + '　' + stopCust(g.o)}), h('br'), h('small', {text:itemsTxt(g.ms)}), h('br'), h('small', {class:'hint', text:'補送 ' + g.date + (g.by ? '　' + g.by : '')})), h('button', {class:'btn ghost sm', 'aria-label':'看單據 ' + g.o.no, onclick:() => openOrderDetail(g.o.id)}, '看單據'));
+    const body = h('div', null, h('p', {class:'note', text:'送貨時缺的商品記在原銷貨單，這裡集中看還沒補送的缺件、排進出車排程、送完按「補送完成」。庫存與帳款不會變動（原單照收款）。'}),
+      h('div', {class:'chips', style:'padding-top:0'}, chip('open', '待補送 ' + rs.length), chip('done', '已補送（近 60 天）' + done.length)),
+      U.tab === 'open' ? [fld('排車日期（按「排入」時用）', dIn), rs.length ? h('div', {class:'panel', 'aria-label':'待補送清單'}, rs.map(openRow)) : h('div', {class:'panel empty', text:'目前沒有待補送的缺件'})]
+        : (done.length ? h('div', {class:'panel', 'aria-label':'已補送清單'}, done.map(doneRow)) : h('div', {class:'panel empty', text:'近 60 天沒有補送完成的紀錄'})));
+    const foot = [(can('sale') || can('stock')) && fxOn('dispatch') ? h('button', {class:'btn ghost', 'aria-label':'前往出車排程', onclick:() => openDispatch({day:U.day})}, '出車排程') : null, h('button', {class:'btn grow', onclick:() => sh.forceClose()}, '關閉')].filter(Boolean);
+    return {body, foot};
+  });
+}
 function deliveryRows(day, drv){
   const rows = [];
   for (const o of Object.values(S.orders)){
     if (o.type !== 'sale' || o.status === 'void' || deliveryOf(o) !== day) continue;
     if (drv === '__none' ? !!o.driver : (drv && o.driver !== drv)) continue;
     const pt = S.partners[o.partnerId] || {}, due = dueOf(o), tags = [o.urgent ? '早一點' : '', o.collect ? '順收貨款' : '', o.store ? o.store + ' 叫貨' : '', o.paidMethod === 'cash' && (o.paid || 0) >= (o.total || 0) - 0.004 && o.total > 0 ? '銷貨收現（已收）' : '', codWaiting(o) ? '貨到收現 ' + money(codAmtOf(o)) + '（送達後才能沖帳）' : (cashPending(o) ? '銷貨收現 ' + money(due) + '（待沖帳）' : (due > 0.004 && o.partnerId ? '未收 ' + money(due) : '')), o.shipMethod || ''].filter(Boolean).join('　');
-    rows.push({id:o.id, no:o.no, cust:pt.shortName || pt.name || '散客', addr:shipLine(o), contact:[orderShip(o).contact, orderShip(o).phone].filter(Boolean).join('　'), items:(o.lines || []).map(l => l.name + '×' + num(l.qty)).join('、'), tags, driver:o.driver || '', urgent:!!o.urgent, collect:!!o.collect, due});
+    rows.push({id:o.id, no:o.no, cust:pt.shortName || pt.name || '散客', addr:shipLine(o), contact:[orderShip(o).contact, orderShip(o).phone].filter(Boolean).join('　'), items:(o.lines || []).map(l => l.name + '×' + num(l.qty)).join('、'), tags, driver:o.driver || '', urgent:!!o.urgent, collect:!!o.collect, due, missN:missOpen(o).length});
+  }
+  for (const t of Object.values(S.trips || {})){   /* -gi：這一天排的補送缺件 */
+    if (t.date !== day) continue;
+    for (const st of t.stops || []){
+      if (!isMk(st.orderId)) continue; const o = ordOf(st.orderId); if (!o) continue;
+      const dv = tripDriver(t) || ''; if (drv === '__none' ? !!dv : (drv && dv !== drv)) continue;
+      const pt = S.partners[o.partnerId] || {};
+      rows.push({id:o.id, baseId:o.baseId, rd:o.rd, makeup:true, makeupDone:!!o.makeupDone, no:o.no, cust:pt.shortName || pt.name || '散客', addr:shipLine(o), contact:[orderShip(o).contact, orderShip(o).phone].filter(Boolean).join('　'), items:o.lines.map(l => l.name + '×' + num(l.qty)).join('、'), tags:'補送缺件' + (o.makeupDone ? '（已補送）' : ''), driver:dv, urgent:false, collect:false, due:0, missN:0});
+    }
   }
   return rows.sort((a, b) => (b.urgent ? 1 : 0) - (a.urgent ? 1 : 0) || String(a.no).localeCompare(String(b.no)));
 }
@@ -7901,7 +8287,7 @@ function openDeliveryList(){
     const fill = () => { const rows = deliveryRows(U.day, U.drv), groups = new Map(); rows.forEach(r => { const k = r.driver || '（未指定送貨員）'; (groups.get(k) || groups.set(k, []).get(k)).push(r); });
       setKids(box, h('div', {class:'panel ledger', style:'margin-bottom:10px'}, h('div', {class:'row'}, h('span', {text:'要送的單據'}), h('b', {text:rows.length + ' 張'})), h('div', {class:'row'}, h('span', {text:'早一點'}), h('span', {text:rows.filter(r => r.urgent).length + ' 張'})), rows.some(r => r.collect) ? h('div', {class:'row'}, h('span', {text:'順收貨款'}), h('span', {text:rows.filter(r => r.collect).length + ' 張'})) : null),
         rows.length ? [...groups.entries()].map(([k, list]) => h('section', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:k}), h('small', {text:list.length + ' 張'})),
-          h('div', {class:'panel'}, list.map(r => h('button', {class:'row', style:'align-items:flex-start', onclick:() => openOrderDetail(r.id)}, h('span', {style:'min-width:0;text-align:left'}, h('b', null, r.no, r.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, r.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + r.cust), h('br'), h('small', {text:r.addr || '（沒有送貨地址）'}), r.contact ? [h('br'), h('small', {text:r.contact})] : null, h('br'), h('small', {text:r.items}), r.tags ? [h('br'), h('small', {class:'soon', text:r.tags})] : null)))))) : h('div', {class:'panel empty', text:'這一天沒有要送的銷貨單'})); };
+          h('div', {class:'panel'}, list.map(r => deliveryRowEl(r))))) : h('div', {class:'panel empty', text:'這一天沒有要送的銷貨單'})); };
     const dIn = h('input', {class:'in', type:'date', value:U.day, 'aria-label':'送貨日期', onchange:e => { U.day = e.target.value || U.day; fill(); }});
     const sel = h('select', {class:'in', 'aria-label':'送貨員', onchange:e => { U.drv = e.target.value; fill(); }}, h('option', {value:'', text:'全部送貨員'}), ...names.map(n => h('option', {value:n, text:n})), h('option', {value:'__none', text:'還沒指定送貨員'}));
     sel.value = U.drv;
@@ -7916,10 +8302,58 @@ function openDeliveryList(){
 
 /* ================= 出車排程（貨車上午／下午行程、連結銷貨單）與績效 ================= */
 const SLOTS = {am:'上午', pm:'下午'};
-const ordOf = id => (S.orders && S.orders[id]) || (S.corders && S.corders[id]) || null;
+/* ================= -gi：商品缺件補送 =================
+   送貨員在送貨清單／出車作業標記「缺哪些、缺幾件」，或內勤在銷貨單詳情登記；記在原銷貨單的 miss 陣列，不另開單據。
+   miss 每一筆：{id, pid, name, sku, unit, qty（缺幾件）, note, via:'driver'|'office', date, at, by, byName,
+                status:'open'|'done'|'cancel', rd（輪次：同一批一起補送的缺件）, doneDate, doneAt, doneBy, doneByName}
+   補送時排進出車排程，站號是 mk:單據id:輪次（只列缺的那幾件，不算金額）；送完按「補送完成」。
+   庫存和帳款都不動：原單照收款，補送只是之後再送。 */
+const MK = 'mk:';
+const isMk = id => typeof id === 'string' && id.startsWith(MK);
+const mkKey = (oid, rd) => MK + oid + ':' + rd;
+const missOf = o => (o && Array.isArray(o.miss)) ? o.miss : [];
+const missOpen = o => missOf(o).filter(m => m.status === 'open');
+const missMine = () => !!S.canWrite && (can('sale') || can('stock') || canField() || S.isAdmin);
+const mkNewId = () => 'm' + Date.now().toString(36) + rid().toLowerCase();
+const missName = l => (l && (l.name || (S.products[l.pid] || {}).name)) || '';
+const missUnit = l => (l && (l.unit || (S.products[l.pid] || {}).unit)) || '';
+/* 補送站：用原銷貨單的客戶、地址，商品只列這一輪缺的；沒有金額（原單已經收過款） */
+function makeupOrd(key){
+  const p = String(key).slice(MK.length), i = p.lastIndexOf(':'), oid = p.slice(0, i), rd = p.slice(i + 1), o = S.orders && S.orders[oid];
+  if (!o || o.type !== 'sale') return null;
+  const all = missOf(o).filter(m => m.rd === rd), live = all.filter(m => m.status !== 'cancel'), open = live.filter(m => m.status === 'open'), use = open.length ? open : live;
+  if (!all.length) return null;
+  return {...o, id:key, baseId:oid, isMakeup:true, rd, no:o.no + '（補送）', lines:use.map(m => ({pid:m.pid, name:m.name, sku:m.sku || '', unit:m.unit || '', qty:Number(m.qty) || 0, price:0})), total:0, net:0, tax:0, paid:0, collect:false, codWait:false, urgent:false, makeupDone:!open.length && use.length > 0};
+}
+const ordOf = id => isMk(id) ? makeupOrd(id) : ((S.orders && S.orders[id]) || (S.corders && S.corders[id]) || null);
+/* 待補送的「輪次」：同一張單、同一批缺件一起補送，排車時算一站 */
+function mkRounds(){
+  const out = [];
+  for (const o of Object.values(S.orders || {})){
+    if (o.type !== 'sale' || o.status === 'void') continue;
+    const g = {}; for (const m of missOpen(o)) (g[m.rd || m.id] = g[m.rd || m.id] || []).push(m);
+    for (const [rd, ms] of Object.entries(g)) out.push({key:mkKey(o.id, rd), oid:o.id, rd, o, ms, date:ms.map(m => m.date || '').sort()[0] || ''});
+  }
+  return out.sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.o.no).localeCompare(String(b.o.no)));
+}
+const unassignedMakeups = () => { const map = assignedMap(); return mkRounds().filter(r => !map[r.key]); };
+/* 一行商品還能登記缺幾件：單上數量，扣掉「已登記、還沒補送」的 */
+function mkLineAvail(o){
+  const used = {}; for (const m of missOpen(o)) used[m.pid] = (used[m.pid] || 0) + (Number(m.qty) || 0);
+  return (o.lines || []).map((l, i) => { const q = Number(l.qty) || 0, take = Math.min(used[l.pid] || 0, q); used[l.pid] = (used[l.pid] || 0) - take; return {i, l, qty:q, avail:r3(q - take)}; }).filter(x => x.qty > 0);
+}
+const mkSave = (oid, fn) => run(async () => { const o = S.orders[oid]; if (!o) throw new Error('找不到這張銷貨單'); const next = fn(missOf(o).map(m => ({...m}))); await S.db.doc('orders/' + oid).update({miss:next, missAt:Date.now()}); return true; });
+const mkTag = o => o && o.isMakeup ? h('span', {class:'tag out', style:'margin-right:6px', text:'補'}) : null;
+/* 取消缺件、或這一輪沒東西要補了：把還沒送的補送站從車趟拿掉 */
+async function unscheduleMk(key){
+  const t = assignedMap()[key]; if (!t) return;
+  const st = (t.stops || []).find(x => x.orderId === key); if (!st || st.doneTime) return;
+  await updTrip(t.date, t.vehicleId, t.slot, {stops:(t.stops || []).filter(x => x.orderId !== key)});
+}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {missForTest:{mkRounds, makeupOrd, unassignedMakeups, mkLineAvail, missOpen, mkKey, isMk, openMissReg:(...x) => openMissReg(...x), openMissDone:(...x) => openMissDone(...x), openMissList:() => openMissList(), mkSection, deliveryRows:(...x) => deliveryRows(...x), openOrderDetail:x => openOrderDetail(x), openDeliveryList:() => openDeliveryList(), openDispatch:x => openDispatch(x), openDriverRun:() => openDriverRun(), homeTodo:() => homeTodo()}}); } catch (_) {}
 const isCo = o => !!(o && o.id && S.corders && S.corders[o.id] && !(S.orders && S.orders[o.id]));
 const stopDate = o => isCo(o) ? (o.expected || o.date || '') : deliveryOf(o);
-const openStopDoc = o => { if (!o) return; if (isCo(o)) openDocDetail('co', o.id); else openOrderDetail(o.id); };
+const openStopDoc = o => { if (!o) return; if (o.isMakeup) openOrderDetail(o.baseId); else if (isCo(o)) openDocDetail('co', o.id); else openOrderDetail(o.id); };
 const tripKey = (date, vid, slot) => date + '_' + vid + '_' + slot;
 const vehLabel = v => v ? String(v.plate || '') + (v.name ? ' ' + v.name : '') : '（車輛已刪除）';
 const hmMin = t => { const m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -7953,7 +8387,7 @@ const orderRegion = o => ((S.partners[o.partnerId] || {}).region || '').trim();
 function tripFacts(orders){ const custs = new Set(orders.map(o => o.partnerId || o.id)), regs = new Set(orders.map(orderRegion).filter(Boolean)); return {n:orders.length, stores:custs.size, regions:[...regs], noRegion:orders.some(o => !orderRegion(o)), vol:r2(orders.reduce((a, o) => a + orderVolume(o), 0)), noVol:orders.filter(orderNoVol).length, amt:r2(orders.reduce((a, o) => a + (o.total || 0), 0))}; }
 const factsTxt = f => f.stores + ' 家店・' + (f.regions.length ? f.regions.join('、') : '未填地區') + (f.noRegion && f.regions.length ? '＋未填地區' : '') + '・' + num(f.vol) + ' 才' + (f.noVol ? '（' + f.noVol + ' 張有商品沒填材積）' : '');
 async function assignDriver(ids, name){
-  const todo = ids.map(id => ordOf(id)).filter(o => o && o.driver !== name && (isCo(o) || !reviewLock('order', o)));
+  const todo = ids.map(id => ordOf(id)).filter(o => o && !o.isMakeup && o.driver !== name && (isCo(o) || !reviewLock('order', o)));
   if (!todo.length) return true;
   return run(async () => { for (const o of todo) await S.db.doc((isCo(o) ? 'corders/' : 'orders/') + o.id).update({driver:name || ''}); return true; });
 }
@@ -7974,10 +8408,10 @@ function vehLoad(v, day){
 }
 async function syncTripOrders0(t, removedIds){
   const v = S.vehicles[t.vehicleId], merged = isMerged(t), drv = tripDriver(t); let skipped = 0;
-  for (const [i, st] of (t.stops || []).entries()){ const o = ordOf(st.orderId); if (!o) continue; if (!isCo(o) && reviewLock('order', o)){ skipped++; continue; }
+  for (const [i, st] of (t.stops || []).entries()){ const o = ordOf(st.orderId); if (!o || o.isMakeup) continue; if (!isCo(o) && reviewLock('order', o)){ skipped++; continue; }
     const patch = {truckPlate:(v && v.plate) || '', truckSlot:merged ? 'day' : t.slot, truckDate:t.date, truckSeq:i + 1, truckMerged:merged}; if (drv) patch.driver = drv;
     if (Object.keys(patch).some(k => o[k] !== patch[k])) await S.db.doc((isCo(o) ? 'corders/' : 'orders/') + o.id).update(patch); }
-  for (const id of removedIds || []){ const o = ordOf(id); if (o && (isCo(o) || !reviewLock('order', o)) && (o.truckPlate || o.truckSlot)) await S.db.doc((isCo(o) ? 'corders/' : 'orders/') + id).update({truckPlate:'', truckSlot:'', truckDate:'', truckSeq:0, truckMerged:false}); }
+  for (const id of removedIds || []){ if (isMk(id)) continue; const o = ordOf(id); if (o && (isCo(o) || !reviewLock('order', o)) && (o.truckPlate || o.truckSlot)) await S.db.doc((isCo(o) ? 'corders/' : 'orders/') + id).update({truckPlate:'', truckSlot:'', truckDate:'', truckSeq:0, truckMerged:false}); }
   if (skipped) toast(skipped + ' 張單據已覆核，沒有更新單據內容（排車資料仍有記錄）');
 }
 async function healTripStops(){
@@ -8029,7 +8463,7 @@ function openDriverRun(){
     body.append(h('div', {class:'panel pad', 'aria-label':'今天的配送', style:'margin-top:10px'}, h('b', {class:'big', text:name + ' 今天共 ' + countTxt(tot) + '配送單'}), h('div', {style:'margin-top:4px', text:'區域：' + tot.areaTxt}), h('small', {class:'hint', text:tot.items + ' 件貨，' + runs.length + ' 趟'})));
     for (const run of runs){ const info = runInfo([run]), started = !!run.out, finished = !!(run.out && run.back), v = S.vehicles[run.vid];
       const durMin = finished ? (run.outAt && run.backAt ? minsBetween(run.outAt, run.backAt) : (hmMin(run.back) - hmMin(run.out))) : null;
-      const stopsEl = h('div', {class:'panel', style:'margin:8px 0'}, run.stops.map((st, i) => { const o = ordOf(st.orderId); return h('div', {class:'row', style:'padding:8px 12px'}, h('span', {style:'min-width:0'}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o ? stopCust(o) : '（單據已刪除）'), h('br'), h('small', {text:(o ? (areaOf(o) || '未填區域') + '　' + shipLine(o) + stopVolSfx(o) : '')})), stopItemsEl(o)); }));
+      const stopsEl = h('div', {class:'panel', style:'margin:8px 0'}, run.stops.map((st, i) => { const o = ordOf(st.orderId); return h('div', {class:'row', style:'padding:8px 12px'}, h('span', {style:'min-width:0'}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : mkTag(o), o ? stopCust(o) : '（單據已刪除）'), h('br'), h('small', {text:(o ? (areaOf(o) || '未填區域') + '　' + shipLine(o) + stopVolSfx(o) : '')})), stopItemsEl(o), mkStopBtns(o)); }));
       const state = finished ? h('div', {class:'note', 'aria-label':'已完成', style:'background:var(--oks);color:var(--ok)', text:'已完成　出車 ' + run.out + '　回到公司 ' + run.back + '　共花 ' + hmTxt(durMin)}) : started ? h('div', {class:'note', 'aria-label':'配送中', style:'background:var(--lows);color:var(--low)', text:'配送中　' + run.out + ' 出車' + (run.outAt ? '，已經 ' + hmTxt(minsBetween(run.outAt, Date.now())) : '')}) : null;
       body.append(h('div', {class:'panel pad', style:'margin-top:12px', 'aria-label':'行程 ' + run.label}, h('b', {text:run.label + '行程　' + vehLabel(v)}), h('div', {style:'margin:4px 0', text:countTxt(info) + '　' + info.items + ' 件'}), h('small', {class:'hint', style:'display:block', text:'區域：' + info.areaTxt}), stopsEl, state,
         !started ? h('button', {class:'btn', style:'width:100%;min-height:58px;font-size:19px', 'aria-label':'出車 ' + run.label, onclick:() => confirmDepart(name, run, info)}, '出車') : null,
@@ -9318,7 +9752,7 @@ async function lineNotifyConfirm(doc, lo){
 async function lineDeliveryNotices(t){
   const L = LINE(); if (!L.on || !L.notifyDeliver) return;
   const by = {};
-  for (const st of t.stops || []){ const o = ordOf(st.orderId); if (!o || !lineOriginOf(o)) continue; const pt = S.partners[o.partnerId]; if (!pt || !pt.lineUserId) continue; (by[pt.id] = by[pt.id] || {pt, os:[]}).os.push(o); }
+  for (const st of t.stops || []){ const o = ordOf(st.orderId); if (!o || o.isMakeup || !lineOriginOf(o)) continue; const pt = S.partners[o.partnerId]; if (!pt || !pt.lineUserId) continue; (by[pt.id] = by[pt.id] || {pt, os:[]}).os.push(o); }
   for (const g of Object.values(by)){
     const nos = g.os.map(o => o.no).sort();
     await queueLine(['deliv', g.pt.id, t.date, t.slot, nos.join('+')].join('_'), {to:g.pt.lineUserId, type:'deliver', partnerId:g.pt.id, orderIds:g.os.map(o => o.id), ...lineOut(lineDeliverCard(g.pt, g.os, t))});
@@ -10471,7 +10905,7 @@ function stopItemsEl(o){
   if (!o) return null;
   const x = stopLines(o), vi = stopVolInfo(o), mixed = vi.vol > 0 && vi.miss > 0;   // 有的商品有材積、有的沒有：沒有的那幾行標「沒設材積」
   return h('div', {class:'stop-items', 'aria-label':'出貨商品 ' + o.no, style:'grid-column:1 / -1;margin-top:4px;padding:2px 0 2px 10px;border-left:3px solid var(--line)'},
-    h('small', {class:'hint', style:'margin:0 0 2px;font-weight:600', text:'出貨商品　' + (x.lines.length ? x.lines.length + ' 項' + (x.note ? '（' + x.note + '）' : '') : (isCo(o) ? '（這張客戶訂單沒有還沒出的商品）' : '（這張單沒有商品）'))}),
+    h('small', {class:'hint', style:'margin:0 0 2px;font-weight:600', text:(o.isMakeup ? '補送商品　' : '出貨商品　') + (x.lines.length ? x.lines.length + ' 項' + (x.note ? '（' + x.note + '）' : '') : (isCo(o) ? '（這張客戶訂單沒有還沒出的商品）' : '（這張單沒有商品）'))}),
     ...x.lines.map((l, i) => { const lv = vi.lines[i]; return h('div', {style:'display:flex;justify-content:space-between;gap:10px;font-size:13.5px;line-height:1.55'},
       h('span', {style:'min-width:0;overflow-wrap:anywhere', text:l.name + (l.gift ? '（贈品）' : '') + (l.got > 0.0004 ? '（訂 ' + num(l.ordered) + '，已出 ' + num(l.got) + '）' : '')}),
       h('span', {style:'flex:none;white-space:nowrap;text-align:right'}, h('b', {text:'× ' + num(l.qty) + (l.unit ? ' ' + l.unit : '')}), lv.miss ? (mixed ? h('small', {class:'hint', style:'display:inline;margin:0;color:var(--low)', 'aria-label':'沒設材積', text:'　沒設材積'}) : null) : h('small', {class:'hint', style:'display:inline;margin:0', 'aria-label':'行材積', text:'　' + num(lv.vol) + ' 才'}))); }));
@@ -10480,9 +10914,9 @@ function pickOrdersForTrip(date, vid, slot){
   const sel = new Set(); let back = false;
   const sh = sheet({title:'加入單據　' + date + ' ' + SLOTS[slot] + ' ' + vehLabel(S.vehicles[vid])}), box = h('div');
   const goBtn = h('button', {class:'btn grow', disabled:true, onclick:async () => { const ids = [...sel]; if (!ids.length) return; const ok = await assignOrders(date, vid, slot, ids); if (ok){ toast('已加入 ' + ids.length + ' 張'); sh.forceClose(); } }}, '加入');
-  const fill = () => { const list = unassignedOrders(date, back);
+  const fill = () => { const list = [...unassignedMakeups().map(r => makeupOrd(r.key)).filter(Boolean), ...unassignedOrders(date, back)];
     setKids(box, list.length ? h('div', {class:'panel'}, list.map(o => h('label', {class:'row', style:'align-items:center;cursor:pointer'}, h('span', {style:'display:flex;gap:10px;align-items:center;min-width:0'}, h('input', {type:'checkbox', checked:sel.has(o.id), 'aria-label':'選取 ' + o.no, onchange:e => { if (e.target.checked) sel.add(o.id); else sel.delete(o.id); goBtn.disabled = !sel.size; goBtn.textContent = sel.size ? '加入 ' + sel.size + ' 張' : '加入'; }}),
-      h('span', {style:'min-width:0'}, h('b', null, isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:(isCo(o) ? '客戶訂單　交貨日 ' + (o.expected || '') + '　' : '') + (shipLine(o) || '（沒有送貨地址）') + (o.driver ? '　送貨員 ' + o.driver : '') + stopVolSfx(o)}))), h('b', {text:money(o.total)}), stopItemsEl(o)))) : h('div', {class:'panel empty', text:'沒有還沒排車的銷貨單或客戶訂單'})); };
+      h('span', {style:'min-width:0'}, h('b', null, isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : mkTag(o), o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:(isCo(o) ? '客戶訂單　交貨日 ' + (o.expected || '') + '　' : '') + (shipLine(o) || '（沒有送貨地址）') + (o.driver ? '　送貨員 ' + o.driver : '') + stopVolSfx(o)}))), h('b', {text:money(o.total)}), stopItemsEl(o)))) : h('div', {class:'panel empty', text:'沒有還沒排車的銷貨單或客戶訂單'})); };
   put(sh.bodyEl, h('label', {class:'check'}, h('input', {type:'checkbox', 'aria-label':'包含前7天', onchange:e => { back = e.target.checked; fill(); }}), '同時列出前 7 天還沒排車的單據（銷貨單和客戶訂單）'), box);
   sh.footEl.append(goBtn); fill();
 }
@@ -10500,10 +10934,10 @@ function openDispatch(pre){
       const kmBox = (key, label) => h('div', {class:'f'}, h('label', {text:label}), h('input', {class:'in', type:'text', inputmode:'decimal', value:t[key] || '', placeholder:vehOdo(v.id) ? '目前里程 ' + num(vehOdo(v.id)) : '車上的里程表', 'aria-label':SLOTS[slot] + vehLabel(v) + label, onchange:e => { const n = toNum(e.target.value); updTrip(U.day, v.id, slot, {[key]:n > 0 ? n : ''}); }}));
       const stops = t.stops.map((st, i) => { const o = ordOf(st.orderId);
         const mv = d => { const arr = t.stops.slice(), j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; updTrip(U.day, v.id, slot, {stops:arr}); };
-        return h('div', {class:'row', style:'align-items:flex-start'}, h('span', {style:'min-width:0'}, h('button', {style:'text-align:left', onclick:() => openStopDoc(o)}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o ? stopCust(o) : '（單據已刪除）', o && o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null), h('br'), h('small', {text:o ? (isCo(o) ? '客戶訂單 ' : '') + o.no + '　' + shipLine(o) + '　' + money(o.total) + stopVolSfx(o) : st.orderId}))),
+        return h('div', {class:'row', style:'align-items:flex-start'}, h('span', {style:'min-width:0'}, h('button', {style:'text-align:left', onclick:() => openStopDoc(o)}, h('b', null, (i + 1) + '. ', isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : mkTag(o), o ? stopCust(o) : '（單據已刪除）', o && o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null), h('br'), h('small', {text:o ? (isCo(o) ? '客戶訂單 ' : '') + o.no + '　' + shipLine(o) + '　' + (o.isMakeup ? '補送缺件' : money(o.total)) + stopVolSfx(o) : st.orderId}))),
           h('span', {style:'display:flex;flex-direction:column;gap:4px;align-items:flex-end'}, h('span', {style:'display:flex;gap:4px'}, h('button', {class:'ic sm', 'aria-label':'上移 ' + (i + 1), onclick:() => mv(-1)}, '↑'), h('button', {class:'ic sm', 'aria-label':'下移 ' + (i + 1), onclick:() => mv(1)}, '↓'), h('button', {class:'ic sm', 'aria-label':'移出 ' + (i + 1), onclick:() => updTrip(U.day, v.id, slot, {stops:t.stops.filter((_, j) => j !== i)})}, icon('x'))),
             o ? (() => { const opts = tripVehicles().flatMap(v2 => ['am', 'pm'].map(sl => [v2.id + '|' + sl, SLOTS[sl] + ' ' + vehLabel(v2)])).filter(([k]) => k !== v.id + '|' + slot), s4 = h('select', {class:'in', 'aria-label':'改排 ' + o.no, style:'height:34px;width:132px;font-size:13px', onchange:async e => { const [vid2, sl2] = e.target.value.split('|'); e.target.value = ''; if (!vid2) return; if (await dialog({title:'改排 ' + o.no + '？', msg:'這張單據已排在 ' + SLOTS[slot] + ' ' + vehLabel(v) + '，要改排到 ' + SLOTS[sl2] + ' ' + vehLabel(S.vehicles[vid2]) + '。（一張單據只能排在一趟）', ok:'改排'})) assignOrders(U.day, vid2, sl2, [o.id], {move:true}); }}, h('option', {value:'', text:'改排到…'}), ...opts.map(([k, t]) => h('option', {value:k, text:t}))); s4.value = ''; return s4; })() : null,
-            h('span', {style:'display:flex;gap:4px;align-items:center'}, h('small', {text:'送達'}), h('input', {class:'in', type:'time', value:st.doneTime || '', 'aria-label':'送達時間 ' + (o ? o.no : i + 1), style:'height:34px;width:104px', onchange:e => { const arr = t.stops.map(x => ({...x})); arr[i].doneTime = e.target.value; updTrip(U.day, v.id, slot, {stops:arr}).then(() => { if (e.target.value && o && codWaiting(o)) openCodConfirm(o.id, {date:U.day <= today() ? U.day : today()}); }); }}), h('button', {class:'btn ghost sm', 'aria-label':'送達現在 ' + (o ? o.no : i + 1), onclick:() => { const arr = t.stops.map(x => ({...x})); arr[i].doneTime = nowHM(); updTrip(U.day, v.id, slot, {stops:arr}).then(() => { if (o && codWaiting(o)) openCodConfirm(o.id, {date:U.day <= today() ? U.day : today()}); }); }}, '現在'))), U.items ? stopItemsEl(o) : null); });
+            h('span', {style:'display:flex;gap:4px;align-items:center'}, h('small', {text:'送達'}), h('input', {class:'in', type:'time', value:st.doneTime || '', 'aria-label':'送達時間 ' + (o ? o.no : i + 1), style:'height:34px;width:104px', onchange:e => { const arr = t.stops.map(x => ({...x})); arr[i].doneTime = e.target.value; updTrip(U.day, v.id, slot, {stops:arr}).then(() => { if (e.target.value && o && codWaiting(o)) openCodConfirm(o.id, {date:U.day <= today() ? U.day : today()}); else if (e.target.value && o && o.isMakeup && !o.makeupDone) openMissDone(o.baseId, o.rd, {date:U.day}); }); }}), h('button', {class:'btn ghost sm', 'aria-label':'送達現在 ' + (o ? o.no : i + 1), onclick:() => { const arr = t.stops.map(x => ({...x})); arr[i].doneTime = nowHM(); updTrip(U.day, v.id, slot, {stops:arr}).then(() => { if (o && codWaiting(o)) openCodConfirm(o.id, {date:U.day <= today() ? U.day : today()}); else if (o && o.isMakeup && !o.makeupDone) openMissDone(o.baseId, o.rd, {date:U.day}); }); }}, '現在'))), U.items ? stopItemsEl(o) : null); });
       return h('div', {class:'panel pad', style:'margin-bottom:12px'}, h('b', {text:SLOTS[slot] + '　' + vehLabel(v)}),
         h('small', {style:'display:block;margin:2px 0 2px', text:orders.length + ' 張單據・' + facts.stores + ' 家店・' + money(facts.amt) + (t.outTime && t.backTime ? '・' + hmTxt(mins) : t.outTime ? '・出車中' : '') + (tripKmEff(t) !== null ? '・' + num(tripKmEff(t)) + ' km' : '')}),
         orders.length ? h('small', {class:'hint', style:'display:block;margin-bottom:8px', 'aria-label':'行程摘要 ' + SLOTS[slot] + vehLabel(v), text:'地區：' + (facts.regions.length ? facts.regions.join('、') : '未填') + '　材積 ' + num(facts.vol) + ' 才' + (cap ? '（占車斗 ' + pctTxt(pctT) + (pctT > 100 ? '　⚠ 超載' : '') + '）' : '') + (facts.noVol ? '（' + facts.noVol + ' 張有商品沒填材積）' : '')}) : h('div', {style:'height:6px'}),
@@ -10533,7 +10967,7 @@ function openDispatch(pre){
         st === 'split' ? h('div', {class:'note', style:'margin:8px 0 0'}, (stored ? '已確認：' : '依這台車的設定：') + '上午、下午分開兩趟（中午回公司）。', ' ', h('button', {class:'btn plain sm', 'aria-label':'改成合併 ' + vehLabel(v), onclick:() => setMerge(U.day, v.id, 'merged')}, '改成合併')) : null);
     };
     const fill = () => { const un = unassignedOrders(U.day, U.back);
-      setKids(box, un.length ? h('section', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:'還沒排車的銷貨單'}), h('small', {text:un.length + ' 張'})), h('div', {class:'panel'}, un.map(o => { const s2 = h('select', {class:'in', 'aria-label':'排車 ' + o.no, style:'height:38px;width:150px', onchange:async e => { const [vid, slot] = e.target.value.split('|'); if (vid) await assignOrders(U.day, vid, slot, [o.id]); }}, h('option', {value:'', text:'排入…'}), ...vs.flatMap(v => Object.entries(SLOTS).map(([k, t]) => h('option', {value:v.id + '|' + k, text:t + ' ' + vehLabel(v)})))); s2.value = '';
+      setKids(box, mkDispatchSec(U, vs), un.length ? h('section', {class:'sec'}, h('div', {class:'sec-h'}, h('h2', {text:'還沒排車的銷貨單'}), h('small', {text:un.length + ' 張'})), h('div', {class:'panel'}, un.map(o => { const s2 = h('select', {class:'in', 'aria-label':'排車 ' + o.no, style:'height:38px;width:150px', onchange:async e => { const [vid, slot] = e.target.value.split('|'); if (vid) await assignOrders(U.day, vid, slot, [o.id]); }}, h('option', {value:'', text:'排入…'}), ...vs.flatMap(v => Object.entries(SLOTS).map(([k, t]) => h('option', {value:v.id + '|' + k, text:t + ' ' + vehLabel(v)})))); s2.value = '';
         const s3 = h('select', {class:'in', 'aria-label':'分配外務人員 ' + o.no, style:'height:38px;width:150px', onchange:e => assignDriver([o.id], e.target.value)}, h('option', {value:'', text:'（未指定外務人員）'}), ...[...new Set([...names, o.driver].filter(Boolean))].map(n => h('option', {value:n, text:n}))); s3.value = o.driver || '';
         return h('div', {class:'row', style:'align-items:center'}, h('span', {style:'min-width:0'}, h('b', null, o.no, o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, o && o.collect ? h('span', {class:'soon', style:'font-size:12px;margin-left:6px', text:'順收貨款'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:deliveryOf(o) + '　' + (orderRegion(o) || '未填地區') + '　' + shipLine(o) + '　' + money(o.total) + stopVolSfx(o)})), h('span', {style:'display:flex;flex-direction:column;gap:6px'}, s3, s2), U.items ? stopItemsEl(o) : null); }))) : h('div', {class:'note', text:'這一天的銷貨單都排好車了（或還沒有銷貨單）。'})); };
     const body = h('div', null, h('p', {class:'note', text:'主管在這裡把銷貨單分配給外務人員、排進每台車的上午或下午。每台車會顯示配送店家數、區域和總材積，並請你確認上午下午是否合併（中午不回公司）。'}),
@@ -14278,7 +14712,7 @@ const menuPins = () => { favMigScan(); return favStored() || favDefault(); };
 const usedMenu = label => lsSet(UI_REC, [label, ...menuRecents().filter(x => x !== label)].slice(0, 8));
 const togglePin = label => { const p = menuPins(), on = p.includes(label); if (!on && p.length >= FAV_MAX){ toast('常用功能最多 ' + FAV_MAX + ' 個，請先移除一個'); return false; } favSet(on ? p.filter(x => x !== label) : [...p, label]); return true; };
 /* ================= -dx：首頁「常用功能」大圖示格、底部導覽的彩色圖示 ================= */
-const EMO_BY_LABEL = {'銷貨作業':'🧾', '銷貨退回作業':'↩️', '進貨作業':'📥', '進貨退回作業':'📤', '單據查詢':'🔎', '國內報價作業':'📝', '國內訂單作業':'📋', '採購建議作業':'💡', '國內採購單':'🛒', 'LINE 訂單審核':'💬', '庫存轉倉作業':'🔁', '庫存盤點作業':'🧮', '循環盤點':'🔄', '庫存調整作業':'⚖️', '庫存關帳作業':'🔒', '產品基本資料':'📦', '新增產品':'➕', '產品標籤列印':'🏷️', '標籤製造日期查詢':'📅', '產品組裝作業':'🔧', '產品拆解作業':'🔧', '客戶管理':'👥', '供應商管理':'🏭', '應收沖帳作業':'💵', '應收帳款作業':'💰', '批次沖帳':'🧮', '退貨管理':'↩️', '揀貨輔助':'🧺', '掃描 QR Code':'📷', '架位管理':'🗄️', '商品架位調整':'🗄️', '架位設定':'🗄️', '調庫補貨作業':'🚚', '送貨清單':'📋', '出車作業':'🚚', '出車排程':'🗓️', '出車績效':'📈', '車輛管理':'🚛', '加油儲值卡':'⛽', '配送錯誤與考核':'⚠️', '獎金與薪資':'💴', '人員管理':'👤', '上下班打卡':'⏰', '我的考勤':'🗓️', '考勤管理':'🕒', '保管管理':'🔐', '外務收款':'🤝', '待沖帳收款':'⏳', '單據覆核':'✅', '期間封存':'🔒', '收款結算':'🧮', '支票代收作業':'🎫', '票據管理':'🎫', '應付帳款作業':'💳', '其他收支作業':'📒', '現金票據簽收':'✍️', '月結稅金':'🧾', '價格等級與折扣':'💲', '價格策略匯入匯出':'💲', '進貨成本設定':'💲', '營運報表':'📊', '事業部營業績效':'📈', '系統設定':'⚙️', '事業部設定':'⚙️', '使用者權限管理':'🛡️', '登入帳號管理':'🔑', '裝置管理':'📱', 'LINE 通知設定':'💬', 'LINE 設定檢查':'💬', '資料庫備份':'💾', '程式備份':'💾', '列印設定':'🖨️', '列印診斷':'🖨️', '登出':'🚪', '登出系統':'🚪', '整批修改作業':'📝', '資料匯入匯出':'📤', '客戶資料匯入':'📥', '產品基本資料匯出與匯入':'📤'};
+const EMO_BY_LABEL = {'銷貨作業':'🧾', '銷貨退回作業':'↩️', '進貨作業':'📥', '進貨退回作業':'📤', '單據查詢':'🔎', '國內報價作業':'📝', '國內訂單作業':'📋', '採購建議作業':'💡', '國內採購單':'🛒', 'LINE 訂單審核':'💬', '庫存轉倉作業':'🔁', '庫存盤點作業':'🧮', '循環盤點':'🔄', '庫存調整作業':'⚖️', '庫存關帳作業':'🔒', '產品基本資料':'📦', '新增產品':'➕', '產品標籤列印':'🏷️', '標籤製造日期查詢':'📅', '產品組裝作業':'🔧', '產品拆解作業':'🔧', '客戶管理':'👥', '供應商管理':'🏭', '應收沖帳作業':'💵', '應收帳款作業':'💰', '批次沖帳':'🧮', '退貨管理':'↩️', '揀貨輔助':'🧺', '掃描 QR Code':'📷', '架位管理':'🗄️', '商品架位調整':'🗄️', '架位設定':'🗄️', '調庫補貨作業':'🚚', '送貨清單':'📋', '缺件補送':'🧩', '出車作業':'🚚', '出車排程':'🗓️', '出車績效':'📈', '車輛管理':'🚛', '加油儲值卡':'⛽', '配送錯誤與考核':'⚠️', '獎金與薪資':'💴', '人員管理':'👤', '上下班打卡':'⏰', '我的考勤':'🗓️', '考勤管理':'🕒', '保管管理':'🔐', '外務收款':'🤝', '待沖帳收款':'⏳', '單據覆核':'✅', '期間封存':'🔒', '收款結算':'🧮', '支票代收作業':'🎫', '票據管理':'🎫', '應付帳款作業':'💳', '其他收支作業':'📒', '現金票據簽收':'✍️', '月結稅金':'🧾', '價格等級與折扣':'💲', '價格策略匯入匯出':'💲', '進貨成本設定':'💲', '營運報表':'📊', '事業部營業績效':'📈', '系統設定':'⚙️', '事業部設定':'⚙️', '使用者權限管理':'🛡️', '登入帳號管理':'🔑', '裝置管理':'📱', 'LINE 通知設定':'💬', 'LINE 設定檢查':'💬', '資料庫備份':'💾', '程式備份':'💾', '列印設定':'🖨️', '列印診斷':'🖨️', '登出':'🚪', '登出系統':'🚪', '整批修改作業':'📝', '資料匯入匯出':'📤', '客戶資料匯入':'📥', '產品基本資料匯出與匯入':'📤'};
 const EMO_RX = [[/應收/, '💰'], [/應付/, '💳'], [/票據|支票/, '🎫'], [/報表|績效/, '📊'], [/盤點/, '🧮'], [/匯入|匯出/, '📤'], [/設定/, '⚙️'], [/備份/, '💾'], [/列印|標籤/, '🖨️'], [/出車|配送|送貨/, '🚚'], [/車/, '🚛'], [/考勤|打卡/, '⏰'], [/薪資|獎金/, '💴'], [/客戶/, '👥'], [/供應商/, '🏭'], [/架位|倉/, '🗄️'], [/庫存|商品|產品/, '📦'], [/採購|進貨/, '🛒'], [/銷貨|訂單|報價|單據/, '🧾']];
 const EMO_GROUP = {'銷售與訂單':'🧾', '採購與進貨':'🛒', '庫存與倉儲':'📦', '商品與組裝':'🏷️', '配送與車輛':'🚚', '收款與帳款':'💰', '票據與現金':'💵', '客戶與供應商':'👥', '人事與考勤':'⏰', '報表與稽核':'📊', '系統與設定':'⚙️'};
 const menuEmoji = (label, group) => EMO_BY_LABEL[label] || (EMO_RX.find(([r]) => r.test(label)) || [])[1] || EMO_GROUP[group] || '📌';
@@ -14862,9 +15296,10 @@ function openRoles(){
     const userRow = p => { const a = assign[p.key] || {}, isMe = p.key === S.meId || (p.emp && p.emp.uid && p.emp.uid === S.meId), restricted = a.whs && a.whs.length, nm = p.name, rk = roleOf(p.key), def = a.perms ? {perms:a.perms, fx:a.fx || null} : defs[rk], off = p.emp ? p.emp.office || '' : a.office || '';
       const offSel = officeList().length > 1 ? (() => { const s2 = h('select', {class:'in', 'aria-label':'所屬營業所 ' + nm, style:'height:38px', onchange:e => { const v = e.target.value; if (p.emp) run(async () => { await S.db.doc('employees/' + p.emp.id).update({office:v}); return true; }); else saveRoles(c => { (c.assign[p.key] = c.assign[p.key] || {}).office = v; }); }}, h('option', {value:'', text:'未指定'}), ...officeList().map(o => h('option', {value:o, text:o}))); s2.value = off; return s2; })() : null;
       return h('div', {class:'row', 'data-name':nm + (p.code ? ' ' + p.code : ''), style:'grid-template-columns:1fr;gap:8px'},
-        h('div', {style:'display:flex;align-items:center;gap:10px;flex-wrap:wrap'}, h('input', {type:'checkbox', 'data-sel':'1', 'aria-label':'選取 ' + nm, onchange:e => { if (e.target.checked) sel.add(p.key); else sel.delete(p.key); paintBulk(); }}), S.members[p.key] && S.members[p.key].avatarUrl ? h('img', {class:'av', src:S.members[p.key].avatarUrl, alt:''}) : null, h('b', {text:nm + (p.code ? '（' + p.code + '）' : '') + (isMe ? '（我）' : '')}), S.members[p.key] && S.members[p.key].admin ? h('span', {class:'pill', text:'管理員'}) : null, a.perms ? h('span', {class:'pill', style:'background:var(--lows);color:var(--low)', text:'個別設定'}) : null, !p.emp ? h('span', {class:'pill', style:'background:var(--zeros);color:var(--zero)', text:'尚未建立人員資料'}) : null, p.emp && !p.emp.uid ? h('span', {class:'pill', text:'員工編號登錄'}) : null, h('small', {style:'margin-left:auto;color:var(--ink3)', text:'可用 ' + cntOf(def) + ' 項功能'})),
+        h('div', {style:'display:flex;align-items:center;gap:10px;flex-wrap:wrap'}, h('input', {type:'checkbox', 'data-sel':'1', 'aria-label':'選取 ' + nm, onchange:e => { if (e.target.checked) sel.add(p.key); else sel.delete(p.key); paintBulk(); }}), S.members[p.key] && S.members[p.key].avatarUrl ? h('img', {class:'av', src:S.members[p.key].avatarUrl, alt:''}) : null, h('b', {text:nm + (p.code ? '（' + p.code + '）' : '') + (isMe ? '（我）' : '')}), S.members[p.key] && S.members[p.key].admin ? h('span', {class:'pill', text:'管理員'}) : null, a.perms ? h('span', {class:'pill', style:'background:var(--lows);color:var(--low)', text:'個別設定'}) : null, a.senior ? h('span', {class:'pill', style:'background:var(--brands);color:var(--brand)', 'aria-label':'長輩友善模式已開', text:'長輩友善'}) : null, !p.emp ? h('span', {class:'pill', style:'background:var(--zeros);color:var(--zero)', text:'尚未建立人員資料'}) : null, p.emp && !p.emp.uid ? h('span', {class:'pill', text:'員工編號登錄'}) : null, h('small', {style:'margin-left:auto;color:var(--ink3)', text:'可用 ' + cntOf(def) + ' 項功能'})),
         h('div', {style:'display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end'}, h('div', null, h('label', {style:'font-size:12px;color:var(--ink3)', text:'分類'}), roleSel(rk, v => saveRoles(c => { (c.assign[p.key] = c.assign[p.key] || {}).role = v; }), '角色 ' + nm)), h('button', {class:'btn ghost', 'aria-label':'設定權限 ' + nm, onclick:() => openUserPerms(p.key, nm)}, '設定權限')),
         offSel ? h('div', null, h('label', {style:'font-size:12px;color:var(--ink3)', text:'所屬營業所（登入後預設顯示這個營業所主要倉庫的庫存）'}), offSel) : null,
+        h('label', {class:'check sn-opt', 'aria-label':'長輩友善模式 ' + nm, style:'align-items:flex-start'}, h('input', {type:'checkbox', checked:!!a.senior, 'aria-label':'長輩友善模式 ' + nm, onchange:e => { const v = e.target.checked; saveRoles(c => { const x = c.assign[p.key] = c.assign[p.key] || {}; if (v) x.senior = true; else delete x.senior; }); }}), h('span', null, h('b', {text:'長輩友善模式'}), h('small', {style:'display:block;margin-top:2px', text:'大字、大按鈕、高對比；首頁只留待辦事項和大按鈕。登入這個帳號時自動套用，換手機也一樣。'}))),
         h('div', {style:'display:flex;gap:8px;flex-wrap:wrap'}, p.emp ? h('button', {class:'btn plain sm', 'aria-label':'人員資料 ' + nm, onclick:() => openPersonDetail(p.emp.id)}, '人員資料') : h('button', {class:'btn sm', 'aria-label':'建立人員資料 ' + nm, onclick:() => openEmpForm(null, {name:nm, uid:p.key, code:nextEmpCode()})}, '建立人員資料')),
         whs.length > 1 ? h('div', null, h('label', {style:'font-size:12px;color:var(--ink3)', text:'可操作的倉庫（不選＝全部）'}), h('div', {class:'chips', style:'padding-top:4px'}, whs.map(w => h('button', {class:'chip', 'aria-pressed':!!(restricted && a.whs.includes(w.id)), 'aria-label':nm + ' 倉庫 ' + w.name, onclick:() => saveRoles(c => { const x = c.assign[p.key] = c.assign[p.key] || {}; const cur = new Set(x.whs || []); if (cur.has(w.id)) cur.delete(w.id); else cur.add(w.id); x.whs = [...cur]; })}, w.name)))) : null); };
     const open = S.ui.permOpen === undefined ? '' : S.ui.permOpen;
@@ -16791,7 +17226,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-ge';
+const APP_VERSION = '2026.10.11-gi';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -16837,6 +17272,7 @@ const FN = {
   driverRun:{l:'出車作業', kw:'出車 司機 送貨 外務 回公司 配送', need:[]},
   dispatch:{l:'出車排程', kw:'排程 派車 行程 貨車 上午 下午', need:['sale', 'stock']},
   deliveryList:{l:'送貨清單', kw:'送貨 出貨 清單 司機 配送', need:['sale', 'print']},
+  makeup:{l:'缺件補送', kw:'缺件 補送 少送 漏送 缺貨 缺一件 補貨給客人', need:['sale', 'stock'], d:'送貨時缺的商品記在原銷貨單，排進出車排程補送，送完標記完成（不影響庫存與帳款）'},
   vehicles:{l:'車輛管理', kw:'車輛 車子 加油 油耗 保養 里程', need:['vehicle']},
   fuelCards:{l:'加油儲值卡', kw:'加油卡 儲值 油卡 中油', need:['vehicle']},
   tripStats:{l:'出車績效', kw:'出車 績效 趟數 司機 統計', need:['report']},
@@ -16894,7 +17330,7 @@ const FN_CATS = [
   ['採購與進貨', 'cart', [['採購', ['purchaseSug', 'porder']], ['進貨', ['purchase', 'purchase_return']], ['成本', ['costPage']]]],
   ['庫存與倉儲', 'box', [['庫存作業', ['stocktake', 'cycleCount', 'adjust', 'transfer', 'replenish']], ['揀貨與架位', ['picking', 'scanCode', 'shelfAdjust', 'shelfMgmt', 'shelfEditor']], ['規則與關帳', ['whRules', 'closing']]]],
   ['商品與組裝', 'tag', [['商品資料', ['products', 'prodIO', 'newProduct', 'labels', 'labelDate']], ['組裝與拆解', ['assembly', 'disassembly', 'disPlans']]]],
-  ['配送與車輛', 'truck', [['出車與送貨', ['driverRun', 'dispatch', 'deliveryList']], ['車輛', ['vehicles', 'fuelCards']], ['績效', ['tripStats']]]],
+  ['配送與車輛', 'truck', [['出車與送貨', ['driverRun', 'dispatch', 'deliveryList', 'makeup']], ['車輛', ['vehicles', 'fuelCards']], ['績效', ['tripStats']]]],
   ['收款與帳款', 'wallet', [['應收帳款', ['ar', 'settle', 'batchSettle', 'monthTax']], ['外務收款', ['fieldPay', 'handover', 'fieldQueue', 'collectSum']], ['應付帳款', ['ap']], ['帳款報表', ['arReport', 'arReturn', 'arSummary', 'arStmt']]]],
   ['票據與現金', 'lock', [['票據', ['notes', 'collections']], ['現金與保管', ['cash', 'custody']]]],
   ['客戶與供應商', 'users', [['資料', ['customers', 'suppliers']], ['匯入匯出', ['custImport', 'dataHub']]]],
@@ -16993,7 +17429,7 @@ function menuGroups(){
     ['進銷', [M('單據查詢', tabAllowed('ord'), goTab('ord'), '所有銷貨、進貨、退貨單據的清單，搜尋、覆核、列印'), M('LINE 訂單審核', can('sale') || S.isAdmin, openLineOrders, '客人用 LINE 傳來的訂單，管理者審核通過才建立客戶訂單，並通知客人'), M('銷貨作業', can('sale'), () => openOrder('sale')), M('銷貨退回作業', can('sale'), () => openOrder('sale_return')), M('進貨作業', can('purchase'), () => openOrder('purchase'), '含回頭車才數與運費'), M('進貨退回作業', can('purchase'), () => openOrder('purchase_return')),
       M('庫存轉倉作業', can('stock'), () => openTransfer()), M('庫存盤點作業', can('stock'), openStocktakes), M('循環盤點', can('stock') || S.isAdmin, openCycleCount, '每天自動排出最值得盤的商品（依風險評分），依架位排好，掃碼盤點'), M('庫存調整作業', can('stock'), () => openOrder('adjust'))]],
     ['生產', [M('產品組裝作業', can('stock'), () => openBomOp('assembly'), '依 BOM 用組件組成成品'), M('產品拆解作業', can('stock'), () => openBomOp('disassembly'), '依 BOM 把成品拆回組件')]],
-    ['帳款', [M('現金票據簽收', can('pay') || S.isAdmin, openHandover, '外務收的現金和支票，內勤當面點清、核對票號後簽收，保管責任轉到內勤'), M('月結稅金', can('pay') || S.isAdmin, () => openMonthTax(), '月結客戶月底算營業稅；每位客戶可以設定發票開銷貨額的幾 %，產生稅金單據、套印發票'), M('應收帳款清單回傳表', see('report') || can('pay'), openArReturn, '依負責營業所和月份，列出客戶簡稱、前期未收、應收帳款、稅金，結尾合計前期未收＋應收帳款＋稅金（每個營業所一頁，可列印、匯出）'), M('應收帳款彙總表', see('report') || can('pay'), () => openArSummary(), '每位客戶一行：前期金額、訂金、本期銷貨、銷退、本期應收、本期已沖帳款、未沖帳款（A4 橫式，可匯出）'), M('應收帳款對帳單', see('report') || can('pay'), () => openArStatement(), '每位客戶一頁：每張單據的明細、貨物金額＋加扣款＋稅金、已沖／未沖，上面可以印開窗信封的收件人'), M('應收帳款報表', see('report') || can('pay'), openArReport, '選帳款月份，依類別篩選或指定客戶，列出每張銷貨單明細，以及每位客戶的應收、已收、稅金清單與總額（可列印、匯出）'), M('應收帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ar'})), M('應收沖帳作業', can('pay'), () => openSettle({type:'customer'}), '現金、轉帳、支票、折讓'), M('批次沖帳', can('pay'), openBatchSettle, '貼上匯款文字，自動配對客戶並沖帳'), M('退貨管理', can('sale') || can('stock'), openReturnMgmt, '退貨商品：排除故障後退還客戶，或直接退款'), M('揀貨輔助', can('stock') || can('sale'), () => openPicking(), '依送貨員帶出當天要送的銷貨單，看照片和架位揀貨，可語音提示'), M('掃描 QR Code', true, () => openScan(), '掃銷貨單右上角的 QR Code 開揀貨、掃商品條碼看商品資料、掃架位標籤看架位資料（手機自動開相機、電腦用掃碼槍）'), M('架位管理', canShelf(), () => openShelfMgmt(), '建立貨架位置（可批次產生，或從 Excel／CSV 匯入架位清單）、列印架位 QR Code 標籤，看每個架位放了哪些商品'), M('商品架位調整', canShelf(), () => openShelfAdjust(), '掃貨架上的架位 QR Code，再掃商品條碼，商品就放到這個架位；也可以先掃商品再掃新架位'), M('架位設定', S.isAdmin, openShelfEditor, '快速填寫每個商品的貨架位置'), M('調庫補貨作業', can('stock') || S.isAdmin, openReplenish, '營業所庫存低於安全庫存時，依規則自動算出從工廠調多少，一鍵建立調撥單'), M('倉庫庫存規則', S.isAdmin, openWhRules, '工廠、營業所各自設定安全庫存與最小進貨批量、進貨批量'), M('拆解作業設定', can('stock') || S.isAdmin, openDisPlans, '庫存不足時，先設定好要拆哪個成品、怎麼拆，揀貨人員照提示做'), M('送貨清單', can('sale') || can('print'), openDeliveryList, '依送貨員列出當天要送的銷貨單，可列印'), M('出車作業', S.canWrite, openDriverRun, '外務人員用：選配送人員、出車前確認、抵達公司，系統自動記錄時間並告訴你今天送了多少'), M('出車排程', can('sale') || can('stock'), () => openDispatch(), '貨車上午、下午行程：出車與回來時間、連結銷貨單或客戶訂單'), M('出車績效', see('report'), openTripStats, '依送貨員、車號、日期統計趟數、時間、單數與金額'), M('列印設定', true, openPrintSettings, '手機、平板可以送到 Windows 電腦的印表機列印'), M('配送錯誤與考核', canPerf() || canDErr(), openPerfAdmin, '哪張銷貨單的哪個品項送錯、再度配送、考核績效表與獎懲規則'), M('獎金與薪資', canPayroll(), openPayroll, '業績獎金規則、每人薪資彙總、確認並匯出給薪資系統'), M('人員管理', canAttView() || canAttMgr(), openPeopleMgr, '人員資料、打卡類型、登入帳號綁定、送貨員、離職與復職'), M('上下班打卡', S.canWrite, openClock, '輸入員工代號和密碼，自動拍照並記錄位置'), M('我的考勤', S.canWrite, () => openMyAtt(), '看自己的出勤、請假和特休使用情況'), M('考勤管理', canAttView() || canAttMgr(), openAttAdmin, '統計表、出勤異常表、請假審核、人員與假別（薪資依據）'), M('保管管理', canCustody(), openCustody, '票據、費用原始單據、現金的保管位置與移交單（可列印 PDF）'), M('外務收款', canField(), openFieldPay, '外務人員登記收款（現金、支票），不用沖帳'), M('待沖帳收款', can('pay'), openFieldQueue, '會計把外務人員登記的收款沖到單據'), M('單據覆核', reviewOn() && canReviewPerm(), openReviewQueue, '待覆核的單據，一次覆核'), M('期間封存', S.isAdmin && reviewOn(), openPeriodLock, '依月份把訂單、帳款、庫存整批覆核並鎖定'), M('收款結算', can('pay'), openCollectSummary, '依收款人結算現金與待核對單據'), M('支票代收作業', can('pay'), openCollections, '批次送託收、兌現、退票'), M('票據管理', tabAllowed('acc'), goTab('acc', {accSeg:'note'}), '收到的支票、開出的支票、到期提醒，兌現與退票'), M('應付帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ap'})), M('其他收支作業', see('cash'), goTab('acc', {accSeg:'cash'}), '零用金帳簿（零用金-主管、零用金-出納）')]],
+    ['帳款', [M('現金票據簽收', can('pay') || S.isAdmin, openHandover, '外務收的現金和支票，內勤當面點清、核對票號後簽收，保管責任轉到內勤'), M('月結稅金', can('pay') || S.isAdmin, () => openMonthTax(), '月結客戶月底算營業稅；每位客戶可以設定發票開銷貨額的幾 %，產生稅金單據、套印發票'), M('應收帳款清單回傳表', see('report') || can('pay'), openArReturn, '依負責營業所和月份，列出客戶簡稱、前期未收、應收帳款、稅金，結尾合計前期未收＋應收帳款＋稅金（每個營業所一頁，可列印、匯出）'), M('應收帳款彙總表', see('report') || can('pay'), () => openArSummary(), '每位客戶一行：前期金額、訂金、本期銷貨、銷退、本期應收、本期已沖帳款、未沖帳款（A4 橫式，可匯出）'), M('應收帳款對帳單', see('report') || can('pay'), () => openArStatement(), '每位客戶一頁：每張單據的明細、貨物金額＋加扣款＋稅金、已沖／未沖，上面可以印開窗信封的收件人'), M('應收帳款報表', see('report') || can('pay'), openArReport, '選帳款月份，依類別篩選或指定客戶，列出每張銷貨單明細，以及每位客戶的應收、已收、稅金清單與總額（可列印、匯出）'), M('應收帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ar'})), M('應收沖帳作業', can('pay'), () => openSettle({type:'customer'}), '現金、轉帳、支票、折讓'), M('批次沖帳', can('pay'), openBatchSettle, '貼上匯款文字，自動配對客戶並沖帳'), M('退貨管理', can('sale') || can('stock'), openReturnMgmt, '退貨商品：排除故障後退還客戶，或直接退款'), M('揀貨輔助', can('stock') || can('sale'), () => openPicking(), '依送貨員帶出當天要送的銷貨單，看照片和架位揀貨，可語音提示'), M('掃描 QR Code', true, () => openScan(), '掃銷貨單右上角的 QR Code 開揀貨、掃商品條碼看商品資料、掃架位標籤看架位資料（手機自動開相機、電腦用掃碼槍）'), M('架位管理', canShelf(), () => openShelfMgmt(), '建立貨架位置（可批次產生，或從 Excel／CSV 匯入架位清單）、列印架位 QR Code 標籤，看每個架位放了哪些商品'), M('商品架位調整', canShelf(), () => openShelfAdjust(), '掃貨架上的架位 QR Code，再掃商品條碼，商品就放到這個架位；也可以先掃商品再掃新架位'), M('架位設定', S.isAdmin, openShelfEditor, '快速填寫每個商品的貨架位置'), M('調庫補貨作業', can('stock') || S.isAdmin, openReplenish, '營業所庫存低於安全庫存時，依規則自動算出從工廠調多少，一鍵建立調撥單'), M('倉庫庫存規則', S.isAdmin, openWhRules, '工廠、營業所各自設定安全庫存與最小進貨批量、進貨批量'), M('拆解作業設定', can('stock') || S.isAdmin, openDisPlans, '庫存不足時，先設定好要拆哪個成品、怎麼拆，揀貨人員照提示做'), M('缺件補送', can('sale') || can('stock') || S.isAdmin, openMissList, '送貨時缺的商品：登記、排進出車排程補送、送完標記完成（不影響庫存與帳款）'), M('送貨清單', can('sale') || can('print'), openDeliveryList, '依送貨員列出當天要送的銷貨單，可列印'), M('出車作業', S.canWrite, openDriverRun, '外務人員用：選配送人員、出車前確認、抵達公司，系統自動記錄時間並告訴你今天送了多少'), M('出車排程', can('sale') || can('stock'), () => openDispatch(), '貨車上午、下午行程：出車與回來時間、連結銷貨單或客戶訂單'), M('出車績效', see('report'), openTripStats, '依送貨員、車號、日期統計趟數、時間、單數與金額'), M('列印設定', true, openPrintSettings, '手機、平板可以送到 Windows 電腦的印表機列印'), M('配送錯誤與考核', canPerf() || canDErr(), openPerfAdmin, '哪張銷貨單的哪個品項送錯、再度配送、考核績效表與獎懲規則'), M('獎金與薪資', canPayroll(), openPayroll, '業績獎金規則、每人薪資彙總、確認並匯出給薪資系統'), M('人員管理', canAttView() || canAttMgr(), openPeopleMgr, '人員資料、打卡類型、登入帳號綁定、送貨員、離職與復職'), M('上下班打卡', S.canWrite, openClock, '輸入員工代號和密碼，自動拍照並記錄位置'), M('我的考勤', S.canWrite, () => openMyAtt(), '看自己的出勤、請假和特休使用情況'), M('考勤管理', canAttView() || canAttMgr(), openAttAdmin, '統計表、出勤異常表、請假審核、人員與假別（薪資依據）'), M('保管管理', canCustody(), openCustody, '票據、費用原始單據、現金的保管位置與移交單（可列印 PDF）'), M('外務收款', canField(), openFieldPay, '外務人員登記收款（現金、支票），不用沖帳'), M('待沖帳收款', can('pay'), openFieldQueue, '會計把外務人員登記的收款沖到單據'), M('單據覆核', reviewOn() && canReviewPerm(), openReviewQueue, '待覆核的單據，一次覆核'), M('期間封存', S.isAdmin && reviewOn(), openPeriodLock, '依月份把訂單、帳款、庫存整批覆核並鎖定'), M('收款結算', can('pay'), openCollectSummary, '依收款人結算現金與待核對單據'), M('支票代收作業', can('pay'), openCollections, '批次送託收、兌現、退票'), M('票據管理', tabAllowed('acc'), goTab('acc', {accSeg:'note'}), '收到的支票、開出的支票、到期提醒，兌現與退票'), M('應付帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ap'})), M('其他收支作業', see('cash'), goTab('acc', {accSeg:'cash'}), '零用金帳簿（零用金-主管、零用金-出納）')]],
     ['報表與車輛', [M('價格等級與折扣', S.isAdmin, openPriceLevels, '客戶類別對應價格等級；依商品類別、編號設折扣率，依數量給特價，可設適用期間'), M('價格策略匯入匯出', S.isAdmin, openPriceIO, '價格規則、組合優惠與買送：匯出成 Excel／CSV，改好再匯入批次更新'), M('營運報表', see('report'), goTab('rep'), '銷貨、進貨、毛利、未結帳款'), M('事業部營業績效', see('report') || S.isAdmin, openBuReport, '網路事業部等各事業部的營業額、毛利、客單價，和上月比較'), M('車輛管理', tabAllowed('veh'), goTab('veh'), '加油、油耗、保養提醒'), M('加油儲值卡', tabAllowed('veh'), openFuelCards, '卡片餘額、儲值、連動零用金')]],
     ['成本', [M('進貨成本設定', see('cost'), openCostPage, '依實際進貨成本更新進價')]],
     ['系統', [M('系統設定', S.isAdmin, openSettings, '帳期、稅、倉庫、折讓'), M('事業部設定', S.isAdmin, openBuSettings, '網路事業部等事業部的名單；每位客戶在客戶資料裡選自己屬於哪個事業部'), M('清除所有資料', S.isAdmin, openWipe, '永久刪除交易資料，或全部資料（要先下載備份、輸入確認字）'), M('鍵盤快速鍵', true, openKeys, 'Enter 下一格、Ctrl+Enter 儲存、Esc 關閉、↑↓ 選擇、Ctrl+K 找功能'), M('費用保護', S.isAdmin, openGuard, '防止程式錯誤或被攻擊讓資料庫費用暴增：用量暴增就自動暫停，管理員確認後恢復'), M('LINE 通知設定', S.isAdmin, openLineSettings, '管理者名單、每日彙總時間、通知客戶的訊息內容、客戶綁定'), M('LINE 設定檢查', S.isAdmin, openLineCheck, '一步一步檢查 LINE 串接卡在哪裡：網站設定、雲端函式、LINE 傳進來、網站傳出去'), M('裝置管理', S.isAdmin, openDevices, '鎖定可以使用系統的裝置：每個帳號只能在管理員核准的手機、電腦使用'), M('登出系統', !!S.emp, () => logoutSys(), '離開目前登錄的員工，換人使用'), M('列印診斷', true, openPrintDiag, '檢查為什麼跳不出列印視窗'), M('登入帳號管理', S.isAdmin && typeof window.appCreateUser === 'function', openLoginAccounts, '新增使用者、設定權限層級'), M('登出', typeof window.appLogout === 'function', () => window.appLogout(), '離開目前的帳號'), M('使用者權限管理', S.isAdmin, openRoles, '使用者分類，依功能逐項勾選每個人可以使用的功能'), M('整批修改作業', S.isAdmin, openBatchEdit), M('庫存關帳作業', S.isAdmin, openClosing), M('資料庫備份', S.isAdmin, openBackup), M('程式備份', S.isAdmin, openProgramBackup)]]
