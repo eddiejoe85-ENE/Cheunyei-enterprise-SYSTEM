@@ -563,6 +563,48 @@ html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="lap
 
 /* ===== -gf：首頁「出車排程」卡片 ===== */
 .dp-date{margin-left:10px;font-size:13px;font-weight:500;color:var(--ink3);white-space:nowrap}
+.bd{position:fixed;inset:0;z-index:60;background:#0A111C;color:#E8EEF6;display:flex;flex-direction:column;font-size:clamp(14px,1.05vw,26px);overflow:hidden}
+.bd *{box-sizing:border-box}
+.bd-h{display:flex;align-items:center;gap:1.2em;padding:.7em 1.4em;border-bottom:1px solid #1E2A3B;flex:none}
+.bd-h h1{margin:0;font-size:1.7em;letter-spacing:.04em;white-space:nowrap}
+.bd-h .bd-day{font-size:1.15em;color:#9FB0C6}
+.bd-h .bd-clock{margin-left:auto;font-size:2.1em;font-weight:700;font-variant-numeric:tabular-nums}
+.bd-h button{background:#16233A;color:#E8EEF6;border:1px solid #2A3A55;border-radius:.6em;padding:.45em .9em;font-size:.9em;cursor:pointer}
+.bd-h button:hover{background:#1E2F4D}
+.bd-tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:.8em;padding:.9em 1.4em 0;flex:none}
+.bd-t{background:#111B2B;border:1px solid #1E2A3B;border-radius:.9em;padding:.55em .9em;display:flex;flex-direction:column;gap:.05em}
+.bd-t small{color:#9FB0C6;font-size:.95em}
+.bd-t b{font-size:2.3em;line-height:1.1;font-variant-numeric:tabular-nums}
+.bd-t.done b{color:#4ADE80}.bd-t.run b{color:#60A5FA}.bd-t.wait b{color:#FBBF24}.bd-t.un b{color:#F87171}
+.bd-prog{margin:.8em 1.4em 0;flex:none;display:flex;align-items:center;gap:1em}
+.bd-prog .bar{flex:1;height:1em;border-radius:1em;background:#16233A;overflow:hidden}
+.bd-prog .bar i{display:block;height:100%;background:linear-gradient(90deg,#22C55E,#4ADE80);transition:width .6s}
+.bd-prog b{font-size:1.4em;min-width:3.2em;text-align:right}
+.bd-main{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,22em);gap:1em;padding:.9em 1.4em 1.1em}
+.bd-col{min-height:0;display:flex;flex-direction:column;gap:.6em}
+.bd-col>h2{margin:0;font-size:1.1em;color:#9FB0C6;font-weight:600;flex:none}
+.bd-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:thin;align-content:start}
+.bd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(27em,1fr));gap:.9em}
+.bd-side{display:flex;flex-direction:column;gap:.9em}
+.bd-d{background:#111B2B;border:1px solid #1E2A3B;border-radius:.9em;padding:.8em 1em;display:flex;flex-direction:column;gap:.55em}
+.bd-d>.dh{display:flex;align-items:baseline;gap:.6em;flex-wrap:wrap}.bd-d>.dh b{font-size:1.45em}.bd-d>.dh small{color:#9FB0C6}
+.bd-d .ar{color:#9FB0C6;font-size:.92em}
+.bd-r{background:#0D1626;border:1px solid #1A2536;border-radius:.7em;padding:.55em .7em;display:flex;flex-direction:column;gap:.35em}
+.bd-r .rh{display:flex;align-items:baseline;gap:.6em;flex-wrap:wrap}.bd-r .rh b{font-size:1.05em}.bd-r .rh small{color:#9FB0C6}
+.bd-b{border-radius:.5em;padding:.3em .7em;font-size:.95em;font-weight:600}
+.bd-b.done{background:#14532D;color:#BBF7D0}.bd-b.run{background:#173B6E;color:#BBD7FF}.bd-b.wait{background:#3A3010;color:#FDE68A}
+.bd-s{display:grid;grid-template-columns:1.6em minmax(0,1fr) auto;gap:.2em .6em;align-items:baseline;padding:.25em 0;border-top:1px solid #16212F}
+.bd-s .n{color:#7F90A8;text-align:right}.bd-s .c{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bd-s .c small{color:#7F90A8;margin-left:.6em}
+.bd-s .tm{font-variant-numeric:tabular-nums;color:#9FB0C6;font-size:.95em}.bd-s.ok .c,.bd-s.ok .n{color:#7F90A8}.bd-s.ok .tm{color:#4ADE80;font-weight:700}
+.bd-s .tg{color:#C084FC;font-weight:700;margin-right:.3em}.bd-s .urg{color:#F87171;font-weight:700;margin-left:.4em;font-size:.85em}
+.bd-p{background:#111B2B;border:1px solid #1E2A3B;border-radius:.9em;padding:.7em .9em;display:flex;flex-direction:column;gap:.3em}
+.bd-p h3{margin:0;font-size:1.05em;display:flex;align-items:baseline;gap:.5em}.bd-p h3 b{font-size:1.4em}
+.bd-p.un h3 b{color:#F87171}
+.bd-p .it{display:flex;gap:.6em;align-items:baseline;padding:.2em 0;border-top:1px solid #16212F;font-size:.95em}.bd-p .it span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.bd-p .it small{color:#7F90A8}
+.bd-empty{color:#7F90A8;padding:2em;text-align:center;font-size:1.2em}
+.bd-ft{flex:none;display:flex;gap:1.2em;align-items:center;padding:.5em 1.4em;border-top:1px solid #1E2A3B;color:#7F90A8;font-size:.85em}
+.bd-ft label{display:flex;align-items:center;gap:.4em;cursor:pointer}
+@media (max-width:900px){.bd-tiles{grid-template-columns:repeat(3,1fr)}.bd-main{grid-template-columns:1fr;overflow-y:auto}}
 .hm-dp .sec-h h2{white-space:nowrap}.hm-dp .sec-h{flex-wrap:wrap}.dp-ctl{margin-left:auto}
 html[data-ui="phone"] .hm-dp .sec-h{gap:6px 10px}html[data-ui="phone"] .dp-date{margin-left:6px;font-size:12px}
 .dp-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1516,7 +1558,7 @@ function homeDispatch(){
   return h('section', {class:'sec hm-dp', 'aria-label':'出車排程'},
     h('div', {class:'sec-h'}, h('h2', null, '出車排程', h('small', {class:'dp-date', 'aria-label':'出車日期', text:day.replace(/-/g, '/') + '（' + WDN[new Date(day + 'T00:00:00').getDay()] + '）'})),
       h('span', {class:'dp-ctl'}, h('span', {class:'chips', style:'padding:0'}, [['今天', 0], ['明天', 1]].map(([t, n]) => h('button', {class:'chip', 'aria-pressed':off === n, 'aria-label':'出車排程 ' + t, onclick:() => { S.ui.hmDay = n; draw(); }}, t))),
-        h('button', {class:'btn ghost sm', 'aria-label':'開啟出車排程', onclick:open}, '出車排程 ›'))),
+        fxOn('shipBoard') ? h('button', {class:'btn ghost sm', 'aria-label':'開啟出貨看板', onclick:openShipBoard}, '出貨看板') : null, h('button', {class:'btn ghost sm', 'aria-label':'開啟出車排程', onclick:open}, '出車排程 ›'))),
     h('div', {class:'panel pad'},
       h('div', {class:'dp-sum'}, nBox('出車車輛', used.length + ' 台'), nBox('配送單據', allO.length + ' 張'), nBox('配送店家', stores + ' 家'), nBox('還沒排車', un.length + ' 張', un.length ? 'dp-warn' : '', un.length ? open : null)),
       dups ? h('div', {class:'note bad', style:'margin:0 0 10px', 'aria-label':'重複指派警告', text:'⚠ 有 ' + dups + ' 張單據被重複指派到不同車趟，請到出車排程修正。'}) : null,
@@ -1525,6 +1567,77 @@ function homeDispatch(){
         h('div', {class:'panel'}, un.slice(0, 5).map(o => h('button', {class:'row', 'aria-label':'還沒排車 ' + (o.no || o.id), onclick:open}, h('span', {style:'min-width:0'}, h('b', null, isCo(o) ? h('span', {class:'tag out', style:'margin-right:6px', text:'訂'}) : null, o.no || '', o.urgent ? h('span', {class:'overdue', style:'font-size:12px;margin-left:6px', text:'早一點'}) : null, '　' + stopCust(o)), h('br'), h('small', {text:(orderRegion(o) || '未填地區') + '　' + money(o.total || 0)})), h('small', {class:'chev', text:'排車 ›'}))),
           un.length > 5 ? h('div', {class:'dp-more', text:'還有 ' + (un.length - 5) + ' 張，請到出車排程查看'}) : null)) : null));
 }
+/* ================= -gn：出貨即時看板（電腦全螢幕）=================
+   內容比照「出車作業」：每位配送人員今天共幾張配送單、區域、幾件貨、幾趟；每一趟（上午／下午／全天）的車輛、張數、區域、
+   每一站（客戶、區域、送達時間）、與狀態（尚未出車／配送中 HH:MM 出車、已經多久／已完成 出車、回到公司、共花多久）。
+   另列「還沒排車」與「自取／貨運」。只讀、不顯示金額。資料跟著系統即時更新，另外每 30 秒重畫一次，跨午夜自動換日。 */
+function boardModel(day){
+  const names = [...new Set(Object.values(S.trips || {}).filter(t => t.date === day && (t.stops || []).length).map(t => tripDriver(t) || ''))];
+  const drivers = names.map(name => { const runs = driverRuns(day, name); return {name, runs, info:runInfo(runs)}; }).filter(d => d.runs.length)
+    .sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1) || a.name.localeCompare(b.name, 'zh-TW'));
+  const allRuns = drivers.flatMap(d => d.runs), docs = allRuns.flatMap(r => r.stops.map(st => ({st, o:ordOf(st.orderId)}))).filter(x => x.o);
+  const runState = r => r.out && r.back ? 'done' : r.out ? 'run' : 'wait';
+  const un = unassignedOrders(day, false), map = assignedMap();
+  const self = Object.values(S.orders || {}).filter(o => o.type === 'sale' && o.status !== 'void' && deliveryOf(o) === day && !map[o.id] && noTruckMethod(shipMethodOf(o)));
+  const done = docs.filter(x => x.st.doneTime).length, cnt = k => allRuns.filter(r => runState(r) === k).length;
+  return {day, drivers, runState, un, self, docs:docs.length, done, items:runInfo(allRuns).items, runs:allRuns.length, runDone:cnt('done'), runRun:cnt('run'), runWait:cnt('wait'), pct:docs.length ? Math.round(done / docs.length * 100) : 0, mk:docs.filter(x => x.o.isMakeup).length};
+}
+function openShipBoard(){
+  if (!fxGate('shipBoard')) return;
+  if (!can('sale') && !can('stock') && !S.isAdmin) return toast('你的角色沒有這項操作的權限');
+  const root = h('div', {class:'bd', role:'dialog', 'aria-label':'出貨即時看板'}), U = {auto:true, dir:1};
+  const clock = h('div', {class:'bd-clock', 'aria-label':'目前時間'});
+  const tick = () => { const d = new Date(); clock.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
+  let scrollEls = [];
+  const paint = () => {
+    const day = today(), M = boardModel(day), d0 = new Date(day + 'T00:00:00');
+    const tile = (k, t, v) => h('div', {class:'bd-t ' + k, 'aria-label':'看板 ' + t}, h('small', {text:t}), h('b', {text:String(v)}));
+    const stopEl = (st, i) => { const o = ordOf(st.orderId), ok = !!st.doneTime;
+      return h('div', {class:'bd-s' + (ok ? ' ok' : ''), 'aria-label':'看板站 ' + (o ? o.no : st.orderId)}, h('span', {class:'n', text:(i + 1) + '.'}),
+        h('span', {class:'c'}, o && isCo(o) ? h('span', {class:'tg', text:'訂'}) : (o && o.isMakeup ? h('span', {class:'tg', text:'補'}) : null), o ? stopCust(o) : '（單據已刪除）', o ? h('small', {text:areaOf(o) || '未填區域'}) : null, o && o.urgent && !ok ? h('span', {class:'urg', text:'早一點'}) : null),
+        h('span', {class:'tm', text:ok ? '✓ ' + st.doneTime : ''})); };
+    const runEl = (d, r) => {
+      const info = runInfo([r]), stt = M.runState(r), v = S.vehicles[r.vid], dur = stt === 'done' ? (r.outAt && r.backAt ? minsBetween(r.outAt, r.backAt) : (hmMin(r.back) - hmMin(r.out))) : null;
+      const banner = stt === 'done' ? '已完成　出車 ' + r.out + '　回到公司 ' + r.back + '　共花 ' + hmTxt(dur) : stt === 'run' ? '配送中　' + r.out + ' 出車' + (r.outAt ? '，已經 ' + hmTxt(minsBetween(r.outAt, Date.now())) : '') : '尚未出車';
+      const nDone = r.stops.filter(x => x.doneTime).length;
+      return h('div', {class:'bd-r', 'aria-label':'看板行程 ' + d.name + ' ' + r.label}, h('div', {class:'rh'}, h('b', {text:r.label + '行程　' + vehLabel(v)}), h('small', {text:countTxt(info) + '　' + info.items + ' 件　已送 ' + nDone + '／' + r.stops.length})),
+        h('div', {class:'ar', text:'區域：' + info.areaTxt}), h('div', {class:'bd-b ' + stt, text:banner}), h('div', null, r.stops.map(stopEl)));
+    };
+    const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'}), h('small', {text:'今天共 ' + countTxt(d.info) + '配送單'})),
+      h('div', {class:'ar', text:'區域：' + d.info.areaTxt + '　' + d.info.items + ' 件貨，' + d.runs.length + ' 趟'}), ...d.runs.map(r => runEl(d, r)));
+    const listP = (cls, title, list) => h('div', {class:'bd-p ' + cls, 'aria-label':'看板' + title}, h('h3', null, title, h('b', {text:String(list.length)}), h('small', {text:'張'})),
+      list.length ? list.slice(0, 30).map(o => h('div', {class:'it', 'aria-label':'看板' + title + ' ' + (o.no || o.id)}, h('span', null, isCo(o) ? h('span', {class:'tg', style:'color:#C084FC;margin-right:.3em', text:'訂'}) : null, stopCust(o), o.urgent ? h('span', {style:'color:#F87171;font-weight:700;margin-left:.4em;font-size:.85em', text:'早一點'}) : null), h('small', {text:areaOf(o) || ''}))) : h('small', {style:'color:#7F90A8', text:'沒有'}));
+    const left = h('div', {class:'bd-scroll', 'data-bd':'d'}, M.drivers.length ? h('div', {class:'bd-grid'}, M.drivers.map(dcard)) : h('div', {class:'bd-empty', text:'今天還沒有排車的配送單'}));
+    const right = h('div', {class:'bd-scroll bd-side', 'data-bd':'s'}, listP('un', '還沒排車', M.un), listP('self', '自取／貨運', M.self));
+    scrollEls = [left, right];
+    const prev = {}; for (const e of root.querySelectorAll('[data-bd]')) prev[e.dataset.bd] = e.scrollTop;
+    setKids(root,
+      h('div', {class:'bd-h'}, h('h1', {text:'出貨即時看板'}), h('span', {class:'bd-day', 'aria-label':'看板日期', text:day.replace(/-/g, '/') + '（' + WDN[d0.getDay()] + '）'}), clock,
+        document.documentElement.requestFullscreen ? h('button', {'aria-label':'看板全螢幕', onclick:toggleFs}, '全螢幕') : null,
+        h('button', {'aria-label':'關閉看板', onclick:() => api.close()}, '關閉')),
+      h('div', {class:'bd-tiles'}, tile('', '配送人員', M.drivers.length + ' 人'), tile('', '配送單', M.docs + ' 張'), tile('done', '已送達', M.done + ' 張'), tile('done', '已完成趟', M.runDone), tile('run', '配送中趟', M.runRun), tile('wait', '尚未出車趟', M.runWait), tile('un', '還沒排車', M.un.length + ' 張')),
+      h('div', {class:'bd-prog', 'aria-label':'看板送達進度'}, h('small', {text:'配送單送達進度'}), h('div', {class:'bar'}, h('i', {style:'width:' + M.pct + '%'})), h('b', {text:M.pct + '%'}), h('small', {text:M.items + ' 件貨' + (M.mk ? '　含缺件補送 ' + M.mk + ' 站' : '')})),
+      h('div', {class:'bd-main'}, h('div', {class:'bd-col'}, h('h2', {text:'配送人員的行程（同出車作業）'}), left), h('div', {class:'bd-col'}, h('h2', {text:'待處理'}), right)),
+      h('div', {class:'bd-ft'}, h('label', null, h('input', {type:'checkbox', checked:U.auto, 'aria-label':'自動捲動', onchange:e => { U.auto = e.target.checked; }}), '內容太多時自動捲動'), h('span', {text:'資料即時更新，每 30 秒也會自動重畫　Esc 關閉'})));
+    tick();
+    for (const e of root.querySelectorAll('[data-bd]')) if (prev[e.dataset.bd]) e.scrollTop = prev[e.dataset.bd];
+  };
+  const entry = {deps:['orders', 'corders', 'trips', 'partners', 'vehicles', 'employees'], run:paint};
+  const api = {el:root, close, forceClose:close, bodyEl:root, footEl:root};
+  let t1 = null, t2 = null, t3 = null;
+  function close(){
+    if (!root.isConnected) return;
+    clearInterval(t1); clearInterval(t2); clearInterval(t3); live.delete(entry); root.remove();
+    const i = layers.indexOf(api); if (i >= 0) layers.splice(i, 1); lockScroll();
+    try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen(); } catch (_) {}
+  }
+  $('#layer').append(root); layers.push(api); lockScroll(); live.add(entry); paint();
+  t1 = setInterval(tick, 1000); t2 = setInterval(paint, 30000);
+  t3 = setInterval(() => { if (!U.auto) return; for (const e of scrollEls){ if (e.scrollHeight <= e.clientHeight + 4) continue; e.scrollTop += U.dir * Math.max(1, Math.round(e.clientHeight * .5)); if (e.scrollTop + e.clientHeight >= e.scrollHeight - 2 || e.scrollTop <= 0) U.dir = e.scrollTop <= 0 ? 1 : -1; } }, 6000);
+  try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); } catch (_) {}
+  return api;
+}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {boardForTest:{boardModel:d => boardModel(d), openShipBoard:() => openShipBoard()}}); } catch (_) {}
 /* ================= -gc：首頁新版面（參考圖）================= */
 Object.assign(ICONS, {
   kco:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M8 3v4M16 3v4M4 10h16M9.5 15l2 2 3.5-3.5"/>',
@@ -17335,7 +17448,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gm';
+const APP_VERSION = '2026.10.11-gn';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -17381,6 +17494,7 @@ const FN = {
   driverRun:{l:'出車作業', kw:'出車 司機 送貨 外務 回公司 配送', need:[]},
   dispatch:{l:'出車排程', kw:'排程 派車 行程 貨車 上午 下午', need:['sale', 'stock']},
   deliveryList:{l:'送貨清單', kw:'送貨 出貨 清單 司機 配送', need:['sale', 'print']},
+  shipBoard:{l:'出貨即時看板', kw:'看板 出貨 即時 今天 全螢幕 電視 大螢幕 配送 出車 進度', need:['sale', 'stock'], d:'電腦全螢幕顯示今天的出貨狀況：已送達、配送中、待出車、還沒排車，與各貨車進度'},
   makeup:{l:'缺件補送', kw:'缺件 補送 少送 漏送 缺貨 缺一件 補貨給客人', need:['sale', 'stock'], d:'送貨時缺的商品記在原銷貨單，排進出車排程補送，送完標記完成（不影響庫存與帳款）'},
   vehicles:{l:'車輛管理', kw:'車輛 車子 加油 油耗 保養 里程', need:['vehicle']},
   fuelCards:{l:'加油儲值卡', kw:'加油卡 儲值 油卡 中油', need:['vehicle']},
@@ -17439,7 +17553,7 @@ const FN_CATS = [
   ['採購與進貨', 'cart', [['採購', ['purchaseSug', 'porder']], ['進貨', ['purchase', 'purchase_return']], ['成本', ['costPage']]]],
   ['庫存與倉儲', 'box', [['庫存作業', ['stocktake', 'cycleCount', 'adjust', 'transfer', 'replenish']], ['揀貨與架位', ['picking', 'scanCode', 'shelfAdjust', 'shelfMgmt', 'shelfEditor']], ['規則與關帳', ['whRules', 'closing']]]],
   ['商品與組裝', 'tag', [['商品資料', ['products', 'prodIO', 'newProduct', 'labels', 'labelDate']], ['組裝與拆解', ['assembly', 'disassembly', 'disPlans']]]],
-  ['配送與車輛', 'truck', [['出車與送貨', ['driverRun', 'dispatch', 'deliveryList', 'makeup']], ['車輛', ['vehicles', 'fuelCards']], ['績效', ['tripStats']]]],
+  ['配送與車輛', 'truck', [['出車與送貨', ['driverRun', 'dispatch', 'deliveryList', 'shipBoard', 'makeup']], ['車輛', ['vehicles', 'fuelCards']], ['績效', ['tripStats']]]],
   ['收款與帳款', 'wallet', [['應收帳款', ['ar', 'settle', 'batchSettle', 'monthTax']], ['外務收款', ['fieldPay', 'handover', 'fieldQueue', 'collectSum']], ['應付帳款', ['ap']], ['帳款報表', ['arReport', 'arReturn', 'arSummary', 'arStmt']]]],
   ['票據與現金', 'lock', [['票據', ['notes', 'collections']], ['現金與保管', ['cash', 'custody']]]],
   ['客戶與供應商', 'users', [['資料', ['customers', 'suppliers']], ['匯入匯出', ['custImport', 'dataHub']]]],
@@ -17538,7 +17652,7 @@ function menuGroups(){
     ['進銷', [M('單據查詢', tabAllowed('ord'), goTab('ord'), '所有銷貨、進貨、退貨單據的清單，搜尋、覆核、列印'), M('LINE 訂單審核', can('sale') || S.isAdmin, openLineOrders, '客人用 LINE 傳來的訂單，管理者審核通過才建立客戶訂單，並通知客人'), M('銷貨作業', can('sale'), () => openOrder('sale')), M('銷貨退回作業', can('sale'), () => openOrder('sale_return')), M('進貨作業', can('purchase'), () => openOrder('purchase'), '含回頭車才數與運費'), M('進貨退回作業', can('purchase'), () => openOrder('purchase_return')),
       M('庫存轉倉作業', can('stock'), () => openTransfer()), M('庫存盤點作業', can('stock'), openStocktakes), M('循環盤點', can('stock') || S.isAdmin, openCycleCount, '每天自動排出最值得盤的商品（依風險評分），依架位排好，掃碼盤點'), M('庫存調整作業', can('stock'), () => openOrder('adjust'))]],
     ['生產', [M('產品組裝作業', can('stock'), () => openBomOp('assembly'), '依 BOM 用組件組成成品'), M('產品拆解作業', can('stock'), () => openBomOp('disassembly'), '依 BOM 把成品拆回組件')]],
-    ['帳款', [M('現金票據簽收', can('pay') || S.isAdmin, openHandover, '外務收的現金和支票，內勤當面點清、核對票號後簽收，保管責任轉到內勤'), M('月結稅金', can('pay') || S.isAdmin, () => openMonthTax(), '月結客戶月底算營業稅；每位客戶可以設定發票開銷貨額的幾 %，產生稅金單據、套印發票'), M('應收帳款清單回傳表', see('report') || can('pay'), openArReturn, '依負責營業所和月份，列出客戶簡稱、前期未收、應收帳款、稅金，結尾合計前期未收＋應收帳款＋稅金（每個營業所一頁，可列印、匯出）'), M('應收帳款彙總表', see('report') || can('pay'), () => openArSummary(), '每位客戶一行：前期金額、訂金、本期銷貨、銷退、本期應收、本期已沖帳款、未沖帳款（A4 橫式，可匯出）'), M('應收帳款對帳單', see('report') || can('pay'), () => openArStatement(), '每位客戶一頁：每張單據的明細、貨物金額＋加扣款＋稅金、已沖／未沖，上面可以印開窗信封的收件人'), M('應收帳款報表', see('report') || can('pay'), openArReport, '選帳款月份，依類別篩選或指定客戶，列出每張銷貨單明細，以及每位客戶的應收、已收、稅金清單與總額（可列印、匯出）'), M('應收帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ar'})), M('應收沖帳作業', can('pay'), () => openSettle({type:'customer'}), '現金、轉帳、支票、折讓'), M('批次沖帳', can('pay'), openBatchSettle, '貼上匯款文字，自動配對客戶並沖帳'), M('退貨管理', can('sale') || can('stock'), openReturnMgmt, '退貨商品：排除故障後退還客戶，或直接退款'), M('揀貨輔助', can('stock') || can('sale'), () => openPicking(), '依送貨員帶出當天要送的銷貨單，看照片和架位揀貨，可語音提示'), M('掃描 QR Code', true, () => openScan(), '掃銷貨單右上角的 QR Code 開揀貨、掃商品條碼看商品資料、掃架位標籤看架位資料（手機自動開相機、電腦用掃碼槍）'), M('架位管理', canShelf(), () => openShelfMgmt(), '建立貨架位置（可批次產生，或從 Excel／CSV 匯入架位清單）、列印架位 QR Code 標籤，看每個架位放了哪些商品'), M('商品架位調整', canShelf(), () => openShelfAdjust(), '掃貨架上的架位 QR Code，再掃商品條碼，商品就放到這個架位；也可以先掃商品再掃新架位'), M('架位設定', S.isAdmin, openShelfEditor, '快速填寫每個商品的貨架位置'), M('調庫補貨作業', can('stock') || S.isAdmin, openReplenish, '營業所庫存低於安全庫存時，依規則自動算出從工廠調多少，一鍵建立調撥單'), M('倉庫庫存規則', S.isAdmin, openWhRules, '工廠、營業所各自設定安全庫存與最小進貨批量、進貨批量'), M('拆解作業設定', can('stock') || S.isAdmin, openDisPlans, '庫存不足時，先設定好要拆哪個成品、怎麼拆，揀貨人員照提示做'), M('缺件補送', can('sale') || can('stock') || S.isAdmin, openMissList, '送貨時缺的商品：登記、排進出車排程補送、送完標記完成（不影響庫存與帳款）'), M('送貨清單', can('sale') || can('print'), openDeliveryList, '依送貨員列出當天要送的銷貨單，可列印'), M('出車作業', S.canWrite, openDriverRun, '外務人員用：選配送人員、出車前確認、抵達公司，系統自動記錄時間並告訴你今天送了多少'), M('出車排程', can('sale') || can('stock'), () => openDispatch(), '貨車上午、下午行程：出車與回來時間、連結銷貨單或客戶訂單'), M('出車績效', see('report'), openTripStats, '依送貨員、車號、日期統計趟數、時間、單數與金額'), M('列印設定', true, openPrintSettings, '手機、平板可以送到 Windows 電腦的印表機列印'), M('配送錯誤與考核', canPerf() || canDErr(), openPerfAdmin, '哪張銷貨單的哪個品項送錯、再度配送、考核績效表與獎懲規則'), M('獎金與薪資', canPayroll(), openPayroll, '業績獎金規則、每人薪資彙總、確認並匯出給薪資系統'), M('人員管理', canAttView() || canAttMgr(), openPeopleMgr, '人員資料、打卡類型、登入帳號綁定、送貨員、離職與復職'), M('上下班打卡', S.canWrite, openClock, '輸入員工代號和密碼，自動拍照並記錄位置'), M('我的考勤', S.canWrite, () => openMyAtt(), '看自己的出勤、請假和特休使用情況'), M('考勤管理', canAttView() || canAttMgr(), openAttAdmin, '統計表、出勤異常表、請假審核、人員與假別（薪資依據）'), M('保管管理', canCustody(), openCustody, '票據、費用原始單據、現金的保管位置與移交單（可列印 PDF）'), M('外務收款', canField(), openFieldPay, '外務人員登記收款（現金、支票），不用沖帳'), M('待沖帳收款', can('pay'), openFieldQueue, '會計把外務人員登記的收款沖到單據'), M('單據覆核', reviewOn() && canReviewPerm(), openReviewQueue, '待覆核的單據，一次覆核'), M('期間封存', S.isAdmin && reviewOn(), openPeriodLock, '依月份把訂單、帳款、庫存整批覆核並鎖定'), M('收款結算', can('pay'), openCollectSummary, '依收款人結算現金與待核對單據'), M('支票代收作業', can('pay'), openCollections, '批次送託收、兌現、退票'), M('票據管理', tabAllowed('acc'), goTab('acc', {accSeg:'note'}), '收到的支票、開出的支票、到期提醒，兌現與退票'), M('應付帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ap'})), M('其他收支作業', see('cash'), goTab('acc', {accSeg:'cash'}), '零用金帳簿（零用金-主管、零用金-出納）')]],
+    ['帳款', [M('現金票據簽收', can('pay') || S.isAdmin, openHandover, '外務收的現金和支票，內勤當面點清、核對票號後簽收，保管責任轉到內勤'), M('月結稅金', can('pay') || S.isAdmin, () => openMonthTax(), '月結客戶月底算營業稅；每位客戶可以設定發票開銷貨額的幾 %，產生稅金單據、套印發票'), M('應收帳款清單回傳表', see('report') || can('pay'), openArReturn, '依負責營業所和月份，列出客戶簡稱、前期未收、應收帳款、稅金，結尾合計前期未收＋應收帳款＋稅金（每個營業所一頁，可列印、匯出）'), M('應收帳款彙總表', see('report') || can('pay'), () => openArSummary(), '每位客戶一行：前期金額、訂金、本期銷貨、銷退、本期應收、本期已沖帳款、未沖帳款（A4 橫式，可匯出）'), M('應收帳款對帳單', see('report') || can('pay'), () => openArStatement(), '每位客戶一頁：每張單據的明細、貨物金額＋加扣款＋稅金、已沖／未沖，上面可以印開窗信封的收件人'), M('應收帳款報表', see('report') || can('pay'), openArReport, '選帳款月份，依類別篩選或指定客戶，列出每張銷貨單明細，以及每位客戶的應收、已收、稅金清單與總額（可列印、匯出）'), M('應收帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ar'})), M('應收沖帳作業', can('pay'), () => openSettle({type:'customer'}), '現金、轉帳、支票、折讓'), M('批次沖帳', can('pay'), openBatchSettle, '貼上匯款文字，自動配對客戶並沖帳'), M('退貨管理', can('sale') || can('stock'), openReturnMgmt, '退貨商品：排除故障後退還客戶，或直接退款'), M('揀貨輔助', can('stock') || can('sale'), () => openPicking(), '依送貨員帶出當天要送的銷貨單，看照片和架位揀貨，可語音提示'), M('掃描 QR Code', true, () => openScan(), '掃銷貨單右上角的 QR Code 開揀貨、掃商品條碼看商品資料、掃架位標籤看架位資料（手機自動開相機、電腦用掃碼槍）'), M('架位管理', canShelf(), () => openShelfMgmt(), '建立貨架位置（可批次產生，或從 Excel／CSV 匯入架位清單）、列印架位 QR Code 標籤，看每個架位放了哪些商品'), M('商品架位調整', canShelf(), () => openShelfAdjust(), '掃貨架上的架位 QR Code，再掃商品條碼，商品就放到這個架位；也可以先掃商品再掃新架位'), M('架位設定', S.isAdmin, openShelfEditor, '快速填寫每個商品的貨架位置'), M('調庫補貨作業', can('stock') || S.isAdmin, openReplenish, '營業所庫存低於安全庫存時，依規則自動算出從工廠調多少，一鍵建立調撥單'), M('倉庫庫存規則', S.isAdmin, openWhRules, '工廠、營業所各自設定安全庫存與最小進貨批量、進貨批量'), M('拆解作業設定', can('stock') || S.isAdmin, openDisPlans, '庫存不足時，先設定好要拆哪個成品、怎麼拆，揀貨人員照提示做'), M('缺件補送', can('sale') || can('stock') || S.isAdmin, openMissList, '送貨時缺的商品：登記、排進出車排程補送、送完標記完成（不影響庫存與帳款）'), M('送貨清單', can('sale') || can('print'), openDeliveryList, '依送貨員列出當天要送的銷貨單，可列印'), M('出貨即時看板', can('sale') || can('stock'), openShipBoard, '電腦全螢幕顯示今天的出貨狀況：已送達、配送中、待出車、還沒排車，與各貨車進度，自動更新'), M('出車作業', S.canWrite, openDriverRun, '外務人員用：選配送人員、出車前確認、抵達公司，系統自動記錄時間並告訴你今天送了多少'), M('出車排程', can('sale') || can('stock'), () => openDispatch(), '貨車上午、下午行程：出車與回來時間、連結銷貨單或客戶訂單'), M('出車績效', see('report'), openTripStats, '依送貨員、車號、日期統計趟數、時間、單數與金額'), M('列印設定', true, openPrintSettings, '手機、平板可以送到 Windows 電腦的印表機列印'), M('配送錯誤與考核', canPerf() || canDErr(), openPerfAdmin, '哪張銷貨單的哪個品項送錯、再度配送、考核績效表與獎懲規則'), M('獎金與薪資', canPayroll(), openPayroll, '業績獎金規則、每人薪資彙總、確認並匯出給薪資系統'), M('人員管理', canAttView() || canAttMgr(), openPeopleMgr, '人員資料、打卡類型、登入帳號綁定、送貨員、離職與復職'), M('上下班打卡', S.canWrite, openClock, '輸入員工代號和密碼，自動拍照並記錄位置'), M('我的考勤', S.canWrite, () => openMyAtt(), '看自己的出勤、請假和特休使用情況'), M('考勤管理', canAttView() || canAttMgr(), openAttAdmin, '統計表、出勤異常表、請假審核、人員與假別（薪資依據）'), M('保管管理', canCustody(), openCustody, '票據、費用原始單據、現金的保管位置與移交單（可列印 PDF）'), M('外務收款', canField(), openFieldPay, '外務人員登記收款（現金、支票），不用沖帳'), M('待沖帳收款', can('pay'), openFieldQueue, '會計把外務人員登記的收款沖到單據'), M('單據覆核', reviewOn() && canReviewPerm(), openReviewQueue, '待覆核的單據，一次覆核'), M('期間封存', S.isAdmin && reviewOn(), openPeriodLock, '依月份把訂單、帳款、庫存整批覆核並鎖定'), M('收款結算', can('pay'), openCollectSummary, '依收款人結算現金與待核對單據'), M('支票代收作業', can('pay'), openCollections, '批次送託收、兌現、退票'), M('票據管理', tabAllowed('acc'), goTab('acc', {accSeg:'note'}), '收到的支票、開出的支票、到期提醒，兌現與退票'), M('應付帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ap'})), M('其他收支作業', see('cash'), goTab('acc', {accSeg:'cash'}), '零用金帳簿（零用金-主管、零用金-出納）')]],
     ['報表與車輛', [M('價格等級與折扣', S.isAdmin, openPriceLevels, '客戶類別對應價格等級；依商品類別、編號設折扣率，依數量給特價，可設適用期間'), M('價格策略匯入匯出', S.isAdmin, openPriceIO, '價格規則、組合優惠與買送：匯出成 Excel／CSV，改好再匯入批次更新'), M('營運報表', see('report'), goTab('rep'), '銷貨、進貨、毛利、未結帳款'), M('事業部營業績效', see('report') || S.isAdmin, openBuReport, '網路事業部等各事業部的營業額、毛利、客單價，和上月比較'), M('車輛管理', tabAllowed('veh'), goTab('veh'), '加油、油耗、保養提醒'), M('加油儲值卡', tabAllowed('veh'), openFuelCards, '卡片餘額、儲值、連動零用金')]],
     ['成本', [M('進貨成本設定', see('cost'), openCostPage, '依實際進貨成本更新進價')]],
     ['系統', [M('系統設定', S.isAdmin, openSettings, '帳期、稅、倉庫、折讓'), M('事業部設定', S.isAdmin, openBuSettings, '網路事業部等事業部的名單；每位客戶在客戶資料裡選自己屬於哪個事業部'), M('清除所有資料', S.isAdmin, openWipe, '永久刪除交易資料，或全部資料（要先下載備份、輸入確認字）'), M('鍵盤快速鍵', true, openKeys, 'Enter 下一格、Ctrl+Enter 儲存、Esc 關閉、↑↓ 選擇、Ctrl+K 找功能'), M('費用保護', S.isAdmin, openGuard, '防止程式錯誤或被攻擊讓資料庫費用暴增：用量暴增就自動暫停，管理員確認後恢復'), M('LINE 通知設定', S.isAdmin, openLineSettings, '管理者名單、每日彙總時間、通知客戶的訊息內容、客戶綁定'), M('LINE 設定檢查', S.isAdmin, openLineCheck, '一步一步檢查 LINE 串接卡在哪裡：網站設定、雲端函式、LINE 傳進來、網站傳出去'), M('裝置管理', S.isAdmin, openDevices, '鎖定可以使用系統的裝置：每個帳號只能在管理員核准的手機、電腦使用'), M('登出系統', !!S.emp, () => logoutSys(), '離開目前登錄的員工，換人使用'), M('列印診斷', true, openPrintDiag, '檢查為什麼跳不出列印視窗'), M('登入帳號管理', S.isAdmin && typeof window.appCreateUser === 'function', openLoginAccounts, '新增使用者、設定權限層級'), M('登出', typeof window.appLogout === 'function', () => window.appLogout(), '離開目前的帳號'), M('使用者權限管理', S.isAdmin, openRoles, '使用者分類，依功能逐項勾選每個人可以使用的功能'), M('整批修改作業', S.isAdmin, openBatchEdit), M('庫存關帳作業', S.isAdmin, openClosing), M('資料庫備份', S.isAdmin, openBackup), M('程式備份', S.isAdmin, openProgramBackup)]]
