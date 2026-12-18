@@ -4503,10 +4503,12 @@ function openCount(sid){
     const cb = cartonOf(p) ? cartonInputs(p, {step:true, get:() => mine[pid], done:() => scanIn.focus(),
       set:(t, fin) => { setQty(pid, t); putQty(); if (fin) paint(); },
       clear:fin => { if (mine[pid] != null){ delete mine[pid]; queueSave(); } putQty(); if (fin) paint(); }}) : null;
-    const zeroSlot = h('div'), allSlot = h('div'), cancelSlot = h('div');
+    const zeroSlot = h('div'), allSlot = h('div'), cancelSlot = h('div'), stockSlot = h('div', {class:'note', 'aria-label':'目前庫存', style:'margin:8px 0 0;text-align:center;font-size:1.1em'});
+    const paintStock = () => { if (s0.blind){ stockSlot.style.display = 'none'; return; } const q = stockAt(pid, s0.wh || WH_MAIN), c = cartonOf(p), u = p.unit || ''; stockSlot.textContent = '目前庫存 ' + num(q) + (u ? ' ' + u : '') + (c && q >= c ? '（約 ' + Math.floor(r3(q / c)) + ' 箱' + (r3(q % c) ? ' ' + num(r3(q % c)) + ' ' + u : '') + '）' : ''); };
+    paintStock();
     const step = d => { addQty(pid, d); putQty(); if (cb) cb.refresh(true); paint(); };
     setKids(lastBox, h('div', {class:'panel pad', style:'margin-top:12px'},
-      h('div', {class:'lg', text:p.name}), h('small', {text:p.sku + (p.barcode ? '　' + p.barcode : '') + (p.unit ? '　單位 ' + p.unit : '')}),
+      h('div', {class:'lg', text:p.name}), h('small', {text:p.sku + (p.barcode ? '　' + p.barcode : '') + (p.unit ? '　單位 ' + p.unit : '')}), stockSlot,
       shelfAll(p, s0.wh || WH_MAIN).length > 1 ? h('div', {class:'note warn', 'aria-label':'盤點架位', style:'margin:8px 0 0', text:'這個商品放在 ' + shelfAll(p, s0.wh || WH_MAIN).length + ' 個架位：' + shelfAll(p, s0.wh || WH_MAIN).join('、') + '。每個地方都要點，數量加起來再輸入。'}) : null,
       h('div', {class:'stepper', style:'margin-top:10px;justify-content:center'},
         h('button', {class:'btn ghost', 'aria-label':'減 1', onclick:() => step(-1)}, '−'),
@@ -4515,6 +4517,7 @@ function openCount(sid){
       cb ? cb.el : null, zeroSlot, allSlot, cancelSlot));
     return {sig, focus(){ qtyIn.focus(); try { qtyIn.select(); } catch (_) {} }, update(tot){
       const my = mine[pid], all = tot[pid];
+      paintStock();
       if (document.activeElement !== qtyIn) putQty();
       if (cb) cb.refresh();
       setKids(zeroSlot, my == null ? h('div', {style:'text-align:center;margin-top:8px'}, h('button', {class:'btn ghost sm', onclick:() => { setQty(pid, 0); putQty(); if (cb) cb.refresh(true); paint(); }}, '確認為 0（沒有庫存）')) : null);
@@ -17445,7 +17448,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gn';
+const APP_VERSION = '2026.10.11-go';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
