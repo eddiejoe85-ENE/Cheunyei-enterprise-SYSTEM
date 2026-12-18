@@ -604,7 +604,7 @@ html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="lap
 .bd-empty{color:#7F90A8;padding:2em;text-align:center;font-size:1.2em}
 .bd-ft{flex:none;display:flex;gap:1.2em;align-items:center;padding:.5em 1.4em;border-top:1px solid #1E2A3B;color:#7F90A8;font-size:.85em}
 .bd-ft label{display:flex;align-items:center;gap:.4em;cursor:pointer}
-@media (max-width:900px){.bd-tiles{grid-template-columns:repeat(3,1fr)}.bd-main{grid-template-columns:1fr;overflow-y:auto}}
+@media (max-width:900px){.bd-main{grid-template-columns:1fr;overflow-y:auto}.bd-h{flex-wrap:wrap;gap:.5em .8em;padding:.5em 1em}.bd-h h1{font-size:1.3em}.bd-h .bd-clock{font-size:1.5em}}
 .hm-dp .sec-h h2{white-space:nowrap}.hm-dp .sec-h{flex-wrap:wrap}.dp-ctl{margin-left:auto}
 html[data-ui="phone"] .hm-dp .sec-h{gap:6px 10px}html[data-ui="phone"] .dp-date{margin-left:6px;font-size:12px}
 .dp-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1603,8 +1603,7 @@ function openShipBoard(){
       return h('div', {class:'bd-r', 'aria-label':'看板行程 ' + d.name + ' ' + r.label}, h('div', {class:'rh'}, h('b', {text:r.label + '行程　' + vehLabel(v)}), h('small', {text:countTxt(info) + '　' + info.items + ' 件　已送 ' + nDone + '／' + r.stops.length})),
         h('div', {class:'ar', text:'區域：' + info.areaTxt}), h('div', {class:'bd-b ' + stt, text:banner}), h('div', null, r.stops.map(stopEl)));
     };
-    const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'}), h('small', {text:'今天共 ' + countTxt(d.info) + '配送單'})),
-      h('div', {class:'ar', text:'區域：' + d.info.areaTxt + '　' + d.info.items + ' 件貨，' + d.runs.length + ' 趟'}), ...d.runs.map(r => runEl(d, r)));
+    const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'})), ...d.runs.map(r => runEl(d, r)));
     const listP = (cls, title, list) => h('div', {class:'bd-p ' + cls, 'aria-label':'看板' + title}, h('h3', null, title, h('b', {text:String(list.length)}), h('small', {text:'張'})),
       list.length ? list.slice(0, 30).map(o => h('div', {class:'it', 'aria-label':'看板' + title + ' ' + (o.no || o.id)}, h('span', null, isCo(o) ? h('span', {class:'tg', style:'color:#C084FC;margin-right:.3em', text:'訂'}) : null, stopCust(o), o.urgent ? h('span', {style:'color:#F87171;font-weight:700;margin-left:.4em;font-size:.85em', text:'早一點'}) : null), h('small', {text:areaOf(o) || ''}))) : h('small', {style:'color:#7F90A8', text:'沒有'}));
     const left = h('div', {class:'bd-scroll', 'data-bd':'d'}, M.drivers.length ? h('div', {class:'bd-grid'}, M.drivers.map(dcard)) : h('div', {class:'bd-empty', text:'今天還沒有排車的配送單'}));
@@ -1615,8 +1614,6 @@ function openShipBoard(){
       h('div', {class:'bd-h'}, h('h1', {text:'出貨即時看板'}), h('span', {class:'bd-day', 'aria-label':'看板日期', text:day.replace(/-/g, '/') + '（' + WDN[d0.getDay()] + '）'}), clock,
         document.documentElement.requestFullscreen ? h('button', {'aria-label':'看板全螢幕', onclick:toggleFs}, '全螢幕') : null,
         h('button', {'aria-label':'關閉看板', onclick:() => api.close()}, '關閉')),
-      h('div', {class:'bd-tiles'}, tile('', '配送人員', M.drivers.length + ' 人'), tile('', '配送單', M.docs + ' 張'), tile('done', '已送達', M.done + ' 張'), tile('done', '已完成趟', M.runDone), tile('run', '配送中趟', M.runRun), tile('wait', '尚未出車趟', M.runWait), tile('un', '還沒排車', M.un.length + ' 張')),
-      h('div', {class:'bd-prog', 'aria-label':'看板送達進度'}, h('small', {text:'配送單送達進度'}), h('div', {class:'bar'}, h('i', {style:'width:' + M.pct + '%'})), h('b', {text:M.pct + '%'}), h('small', {text:M.items + ' 件貨' + (M.mk ? '　含缺件補送 ' + M.mk + ' 站' : '')})),
       h('div', {class:'bd-main'}, h('div', {class:'bd-col'}, h('h2', {text:'配送人員的行程（同出車作業）'}), left), h('div', {class:'bd-col'}, h('h2', {text:'待處理'}), right)),
       h('div', {class:'bd-ft'}, h('label', null, h('input', {type:'checkbox', checked:U.auto, 'aria-label':'自動捲動', onchange:e => { U.auto = e.target.checked; }}), '內容太多時自動捲動'), h('span', {text:'資料即時更新，每 30 秒也會自動重畫　Esc 關閉'})));
     tick();
