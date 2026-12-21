@@ -16598,8 +16598,8 @@ const cashCatLabel = e => e.dir === 'xfer' ? '轉撥' : cashCatName(e.catId);
 const cashXferTxt = e => cashFundName(e.from) + ' → ' + cashFundName(e.to);
 function cashEntries(){
   const out = [], pn = id => (S.partners[id] || {}).name || '', af = cashAutoFund();
-  for (const [id, m] of Object.entries(S.cashbook)) out.push({key:'m' + id, id, manual:true, date:m.date, dir:m.dir, catId:m.dir === 'xfer' ? 'sys_xfer' : m.catId, amount:Number(m.amount) || 0, note:m.note || '', expId:m.expId || '', expNo:m.expNo || '', at:m.at || 0, fund:cashFundOf(m.fund),
-    ...(m.dir === 'xfer' ? {from:cashFundOf(m.from), to:cashFundOf(m.to)} : {})});
+  for (const [id, m] of Object.entries(S.cashbook)){ if (m.dir === 'settle') continue; out.push({key:'m' + id, id, manual:true, date:m.date, dir:m.dir, catId:m.dir === 'xfer' ? 'sys_xfer' : m.catId, amount:Number(m.amount) || 0, note:m.note || '', expId:m.expId || '', expNo:m.expNo || '', at:m.at || 0, fund:cashFundOf(m.fund),
+    ...(m.dir === 'xfer' ? {from:cashFundOf(m.from), to:cashFundOf(m.to)} : {})}); }
   for (const pm of Object.values(S.payments)){
     if (pm.status === 'void' || pm.method !== 'cash' || !(pm.amount > 0)) continue;
     if (pm.dir === 'in') out.push({key:'p' + pm.id, auto:'payment', ref:pm.id, date:pm.date, dir:'in', catId:'sys_pay', amount:pm.amount, note:'收款 ' + pn(pm.partnerId) + '　' + pm.no, at:pm.at || 0, fund:af});
@@ -16826,6 +16826,129 @@ function openCashYear(opt){
   put(sh.bodyEl, box); paint();
 }
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashYearForTest:{cashYearCalc, dsCashYear, openCashYear:(...x) => openCashYear(...x)}}); } catch (_) {}
+/* ================= -gq：零用金結算 =================
+   一次「結帳」：把上次結算之後、到指定日期為止的零用金紀錄收攏，算出 期初 → 貨款代收（客戶現金收款）、其他收入 → 費用支出 → 期末結餘，
+   並記下「結算到哪一筆」（最後一筆的日期、建立時間、說明）。下一次結算從這一筆之後開始算。
+   結算紀錄存在 cashbook（dir:'settle'，金額 0，不算收支），並把當次的明細存一份，之後隨時可以回頭看。
+   各零用金（全部／主管／出納）各自有自己的「上次結算」。晚補登、日期填在結算日以前的紀錄，因為是結算之後才建立的，下一次也會算進來。 */
+const settleScope = v => v === 'mgr' || v === 'cash' ? v : '';
+const settleList = F => Object.entries(S.cashbook).filter(([, m]) => m.dir === 'settle' && settleScope(m.scope) === settleScope(F)).map(([id, m]) => ({...m, id})).sort((a, b) => (a.at || 0) - (b.at || 0));
+const settleAll = () => Object.entries(S.cashbook).filter(([, m]) => m.dir === 'settle').map(([id, m]) => ({...m, id})).sort((a, b) => (b.at || 0) - (a.at || 0));
+const settleScopeName = F => settleScope(F) ? cashFundName(F) : '全部（合計）';
+const settleKind = r => r.t === 'xfer' ? 'xfer' : (r.c === 'sys_pay' && r.a > 0 ? 'pay' : (r.a > 0 ? 'oin' : 'exp'));
+function settlePlan(F, endDate){
+  F = settleScope(F);
+  const all = cashEntries().filter(e => cashShows(e, F)), hist = settleList(F), last = hist.length ? hist[hist.length - 1] : null;
+  const isOld = e => !!last && (e.date < last.cutDate || (e.date === last.cutDate && (e.at || 0) <= (last.cutAt || 0))) && (e.at || 0) <= (last.at || 0);
+  const settled = all.filter(isOld), pend = all.filter(e => !isOld(e)), inc = endDate ? pend.filter(e => e.date <= endDate) : pend;
+  const rows = inc.map(e => ({k:e.key, d:e.date, t:e.dir, c:e.catId, a:cashDelta(e, F), m:e.amount, n:e.note || '', f:e.dir === 'xfer' ? '' : e.fund, e})), sum = f => rows.filter(f).reduce((a, r) => r2(a + r.a), 0);
+  const kinds = {pay:rows.filter(r => settleKind(r) === 'pay'), exp:rows.filter(r => settleKind(r) === 'exp'), oin:rows.filter(r => settleKind(r) === 'oin'), xfer:rows.filter(r => settleKind(r) === 'xfer')};
+  const opening = cashBalance(settled, F), net = r2(rows.reduce((a, r) => a + r.a, 0)), le = inc.length ? inc[inc.length - 1] : null;
+  let cut = le ? {date:le.date, at:le.at || 0, key:le.key, note:cashCatLabel(le) + (le.note ? ' ' + le.note : '') + '　' + money(le.amount)} : null;
+  if (cut && last && (last.cutDate > cut.date || (last.cutDate === cut.date && (last.cutAt || 0) > cut.at))) cut = {date:last.cutDate, at:last.cutAt || 0, key:last.cutKey || '', note:last.cutNote || ''};
+  return {F, rows, kinds, opening, closing:r2(opening + net), net, last, cut, endDate, nPend:pend.length,
+    pay:{n:kinds.pay.length, sum:sum(r => settleKind(r) === 'pay')}, exp:{n:kinds.exp.length, sum:r2(-sum(r => settleKind(r) === 'exp'))}, oin:{n:kinds.oin.length, sum:sum(r => settleKind(r) === 'oin')},
+    xin:r2(sum(r => settleKind(r) === 'xfer' && r.a > 0)), xout:r2(-sum(r => settleKind(r) === 'xfer' && r.a < 0))};
+}
+function cashOpenSrc(e){
+  if (!e) return;
+  if (e.manual){ if (e.expId && S.expdocs[e.expId]) return openExpDetail(e.expId); if (can('cash') && S.cashbook[e.id]) openCashEntry({...S.cashbook[e.id], id:e.id}); return; }
+  if (e.auto === 'payment') return openPaymentDetail(e.ref); if (e.auto === 'order') return openOrderDetail(e.ref); if (e.auto === 'fuel') return e.card ? openFuelCard(e.card) : openVehicle(e.ref);
+  if (e.auto === 'maint') return can('vehicle') && S.maint[e.mid] ? openMaintForm(e.ref, S.maint[e.mid]) : openVehicle(e.ref);
+}
+/* 摘要＋明細（預覽和歷史紀錄共用）。d：{F, opening, closing, pay, exp, oin, xin, xout, rows}；rows：{d, t, c, a, m, n, e?} */
+function settleBody(d, st, repaint, openFn){
+  const F = settleScope(d.F), L = (aria, t, v, cls) => h('div', {class:'row', 'aria-label':aria}, h('span', {text:t}), h('b', {class:cls || '', text:v}));
+  const sum = h('div', {class:'panel ledger', 'aria-label':'結算摘要'},
+    L('結算期初', '期初結餘（上次結算）', money(d.opening)),
+    L('結算貨款代收', '＋ 貨款代收（' + d.pay.n + ' 筆）', money(d.pay.sum)),
+    d.oin.n ? L('結算其他收入', '＋ 其他收入（' + d.oin.n + ' 筆）', money(d.oin.sum)) : null,
+    F && d.xin ? L('結算轉入', '＋ 轉入', money(d.xin)) : null,
+    L('結算費用支出', '－ 費用支出（' + d.exp.n + ' 筆）', money(d.exp.sum), d.exp.sum ? 'overdue' : ''),
+    F && d.xout ? L('結算轉出', '－ 轉出', money(d.xout), 'overdue') : null,
+    L('結算期末', '期末結餘（結算後）', money(d.closing), d.closing < 0 ? 'overdue' : ''));
+  const kinds = [['pay', '貨款代收', d.pay.n, d.pay.sum], ['exp', '費用支出', d.exp.n, d.exp.sum], ...(d.oin.n ? [['oin', '其他收入', d.oin.n, d.oin.sum]] : []), ...(d.xn ? [['xfer', '轉撥', d.xn, 0]] : [])];
+  if (!kinds.some(k => k[0] === st.tab)) st.tab = 'pay';
+  const chips = h('div', {class:'chips', style:'padding:8px 0;flex-wrap:wrap', 'aria-label':'結算明細種類'}, kinds.map(([k, t, n, v]) => h('button', {class:'chip', 'aria-pressed':st.tab === k, 'aria-label':'結算明細 ' + t, onclick:() => { st.tab = k; repaint(); }}, t + '（' + n + ' 筆' + (k === 'xfer' ? '' : '　' + money(v)) + '）')));
+  const list = d.rows.filter(r => settleKind(r) === st.tab);
+  const rowEl = r => h('button', {class:'row', 'aria-label':'結算明細 ' + (r.n || ''), onclick:() => { if (openFn && r.e) openFn(r.e); }},
+    h('span', {style:'min-width:0'}, h('b', {text:(st.tab === 'exp' ? '' : '') + (r.n || cashCatName(r.c))}), h('br'), h('small', {text:r.d + '　' + (r.t === 'xfer' ? '轉撥' : cashCatName(r.c)) + (r.f ? '　' + cashFundName(r.f) : '')})),
+    h('span', {class:'right'}, h('b', {class:r.a < 0 ? 'overdue' : '', text:r.t === 'xfer' && !r.a ? '↔ ' + money(r.m) : (r.a >= 0 ? '+' : '−') + money(Math.abs(r.a))})));
+  let detail;
+  if (!list.length) detail = h('div', {class:'panel empty', text:'沒有這一類的紀錄'});
+  else if (st.tab === 'exp'){
+    const g = {}; for (const r of list) (g[r.c] || (g[r.c] = [])).push(r);
+    detail = h('div', null, Object.entries(g).sort((a, b) => b[1].reduce((x, r) => x - r.a, 0) - a[1].reduce((x, r) => x - r.a, 0)).map(([c, rs]) => h('div', {style:'margin-bottom:10px'},
+      h('div', {class:'sec-h', 'aria-label':'費用項目 ' + cashCatName(c)}, h('h2', {text:cashCatName(c) + '（' + rs.length + ' 筆）'}), h('b', {class:'overdue', text:'−' + money(rs.reduce((x, r) => r2(x - r.a), 0))})), h('div', {class:'panel'}, rs.map(rowEl)))));
+  } else detail = h('div', {class:'panel'}, list.map(rowEl));
+  return [sum, h('div', {class:'sec-h', style:'margin-top:10px'}, h('h2', {text:'明細'})), chips, detail];
+}
+function openCashSettle(F0){
+  if (!can('cash')) return toast('你的角色沒有這項操作的權限');
+  const st = {F:settleScope(F0 === undefined ? (S.ui.cashU || {}).fund : F0), end:today(), tab:'pay', note:''}, sh = sheet({title:'零用金結算', wide:{key:'cashsettle', on:false}}), box = h('div');
+  const btn = h('button', {class:'btn grow', 'aria-label':'確認結算'}, '確認結算');
+  let busy = false;
+  const paint = () => {
+    const P = settlePlan(st.F, st.end), last = P.last;
+    P.xn = P.kinds.xfer.length;
+    const scopeBar = h('div', {class:'chips', style:'padding:0 0 8px', 'aria-label':'結算範圍'}, [['', '全部（合計）'], ...CASH_FUNDS.map(f => [f.id, f.name])].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.F === k, 'aria-label':'結算範圍 ' + t, onclick:() => { st.F = k; paint(); }}, t)));
+    const info = h('div', {class:'panel ledger', 'aria-label':'上次結算'},
+      last ? h('div', {class:'row'}, h('span', {text:'上次結算'}), h('b', {text:last.date + '　結餘 ' + money(last.closing)})) : h('div', {class:'row'}, h('span', {text:'還沒結算過'}), h('b', {text:'從最早的紀錄開始算'})),
+      last ? h('div', {class:'row'}, h('span', {text:'上次結算到'}), h('span', {style:'text-align:right', text:last.cutDate + '　' + (last.cutNote || '')})) : null,
+      h('div', {class:'row'}, h('span', {text:'還沒結算的紀錄'}), h('b', {text:P.nPend + ' 筆'})));
+    const endIn = h('input', {class:'in', type:'date', value:st.end, 'aria-label':'結算到日期', onchange:e => { st.end = e.target.value || today(); paint(); }});
+    const cutTxt = P.rows.length ? h('div', {class:'note', 'aria-label':'結算到哪一筆'}, '這次結算到：' + (P.cut ? P.cut.date + '　' + P.cut.note : '')) : h('div', {class:'note warn', 'aria-label':'沒有可結算'}, '這個日期以前沒有還沒結算的紀錄');
+    setKids(box, scopeBar, info, fld('結算到日期（含）', endIn), cutTxt, ...settleBody({F:st.F, opening:P.opening, closing:P.closing, pay:P.pay, exp:P.exp, oin:P.oin, xin:P.xin, xout:P.xout, xn:P.xn, rows:P.rows}, st, paint, cashOpenSrc),
+      fld('備註（選填）', h('input', {class:'in', value:st.note, placeholder:'例如：12 月上半月', 'aria-label':'結算備註', oninput:e => { st.note = e.target.value; }})),
+      h('small', {class:'hint', style:'display:block', text:'結算不會改動任何收支，只是記下「結算到這一筆」，下次從這一筆之後開始算。結算錯了，管理員可以在「結算紀錄」撤銷最近一次。'}));
+    btn.disabled = !P.rows.length || busy;
+    btn.onclick = async () => {
+      if (busy) return; const P2 = settlePlan(st.F, st.end);
+      if (!P2.rows.length) return toast('沒有可結算的紀錄');
+      if (P2.rows.length !== P.rows.length || P2.closing !== P.closing){ toast('資料剛剛有變動，請再確認一次'); return paint(); }
+      if (!await dialog({title:'確認結算？', msg:settleScopeName(st.F) + '：結算到 ' + P2.cut.date + '，共 ' + P2.rows.length + ' 筆，期末結餘 ' + money(P2.closing) + '。', ok:'結算'})) return;
+      busy = true; btn.disabled = true;
+      const CAP = 2000, rows = P2.rows.slice(-CAP).map(r => ({k:r.k, d:r.d, t:r.t, c:r.c, a:r.a, m:r.m, n:String(r.n).slice(0, 80), f:r.f || ''}));
+      const rec = {dir:'settle', scope:st.F, catId:'sys_settle', amount:0, date:today(), endDate:st.end, cutDate:P2.cut.date, cutAt:P2.cut.at, cutKey:P2.cut.key, cutNote:P2.cut.note.slice(0, 120), opening:P2.opening, closing:P2.closing,
+        payN:P2.pay.n, paySum:P2.pay.sum, expN:P2.exp.n, expSum:P2.exp.sum, oinN:P2.oin.n, oinSum:P2.oin.sum, xin:P2.xin, xout:P2.xout, xn:P2.xn, n:P2.rows.length, trimmed:P2.rows.length > CAP, rows, note:st.note.trim(), by:S.meId || null, at:Date.now()};
+      const ok = await run(async () => { await S.db.collection('cashbook').doc().set(rec); return true; });
+      busy = false; btn.disabled = false;
+      if (ok){ toast('已結算：' + settleScopeName(st.F) + '　期末結餘 ' + money(P2.closing)); sh.forceClose(); }
+    };
+  };
+  put(sh.bodyEl, box); sh.footEl.append(btn); paint();
+}
+const settleToD = r => ({F:r.scope, opening:r.opening || 0, closing:r.closing || 0, pay:{n:r.payN || 0, sum:r.paySum || 0}, exp:{n:r.expN || 0, sum:r.expSum || 0}, oin:{n:r.oinN || 0, sum:r.oinSum || 0}, xin:r.xin || 0, xout:r.xout || 0, xn:r.xn || 0, rows:r.rows || []});
+function openCashSettleView(id){
+  const r0 = S.cashbook[id]; if (!r0 || r0.dir !== 'settle') return;
+  const rec = {...r0, id}, st = {tab:'pay'}, sh = sheet({title:'結算紀錄　' + rec.date, wide:{key:'cashsettle', on:false}}), box = h('div');
+  const latest = settleList(rec.scope).slice(-1)[0];
+  const paint = () => setKids(box,
+    h('div', {class:'panel ledger', 'aria-label':'結算資訊'}, h('div', {class:'row'}, h('span', {text:'範圍'}), h('b', {text:settleScopeName(rec.scope)})), h('div', {class:'row'}, h('span', {text:'結算日'}), h('span', {text:fmtDT(rec.at)})),
+      h('div', {class:'row'}, h('span', {text:'結算到'}), h('span', {style:'text-align:right', text:rec.cutDate + '　' + (rec.cutNote || '')})), rec.note ? h('div', {class:'row'}, h('span', {text:'備註'}), h('span', {text:rec.note})) : null),
+    ...settleBody(settleToD(rec), st, paint, null), rec.trimmed ? h('p', {class:'note', text:'這次紀錄太多，明細只保留最後 2000 筆；上面的合計是完整的。'}) : null,
+    S.isAdmin && latest && latest.id === id ? h('button', {class:'btn plain', 'aria-label':'撤銷這次結算', style:'margin-top:12px', onclick:async () => {
+      if (!await dialog({title:'撤銷這次結算？', msg:'會回到上一次結算的狀態，這次結算到的紀錄會重新變成「還沒結算」。收支本身不會改。', ok:'撤銷', danger:true})) return;
+      const ok = await run(async () => { await S.db.doc('cashbook/' + id).delete(); return true; }); if (ok){ toast('已撤銷'); sh.forceClose(); } }}, '撤銷這次結算（只有最近一次可以）') : null);
+  put(sh.bodyEl, box); paint();
+}
+function openCashSettleHistory(){
+  const sh = sheet({title:'零用金結算紀錄'}), box = h('div');
+  const paint = () => { const L = settleAll(); setKids(box, L.length ? h('div', {class:'panel'}, L.map(r => h('button', {class:'row', 'aria-label':'結算紀錄 ' + r.date + ' ' + settleScopeName(r.scope), onclick:() => openCashSettleView(r.id)},
+    h('span', {style:'min-width:0'}, h('b', {text:r.date + '　' + settleScopeName(r.scope)}), h('br'), h('small', {text:'結算到 ' + r.cutDate + '　共 ' + (r.n || 0) + ' 筆　貨款代收 ' + money(r.paySum || 0) + '　費用 ' + money(r.expSum || 0)})),
+    h('span', {class:'right'}, h('b', {text:money(r.closing || 0)}), h('br'), h('small', {text:'期末結餘'}))))) : h('div', {class:'panel empty', text:'還沒有結算紀錄'})); };
+  put(sh.bodyEl, box); paint();
+}
+function cashSettlePanel(F){
+  const P = settlePlan(F, ''), last = P.last, inN = P.rows.filter(r => r.a > 0).reduce((a, r) => r2(a + r.a), 0), outN = P.rows.filter(r => r.a < 0).reduce((a, r) => r2(a - r.a), 0);
+  return h('div', {'aria-label':'零用金結算'}, h('div', {class:'panel ledger'},
+    h('div', {class:'row', 'aria-label':'上次結算'}, h('span', {text:'上次結算'}), last ? h('b', {text:last.date + '　結餘 ' + money(last.closing)}) : h('span', {text:'還沒結算過'})),
+    last ? h('div', {class:'row'}, h('span', {style:'white-space:nowrap', text:'結算到'}), h('span', {style:'text-align:right;min-width:0;flex:1;margin-left:12px', text:last.cutDate + '　' + (last.cutNote || '')})) : null,
+    h('div', {class:'row', 'aria-label':'還沒結算'}, h('span', {style:'white-space:nowrap', text:'還沒結算'}), h('span', {style:'text-align:right;flex:1;margin-left:12px', text:P.nPend + ' 筆　收入 ' + money(inN) + '　支出 ' + money(outN)}))),
+    h('div', {class:'btns', style:'margin:8px 0 12px'}, can('cash') ? h('button', {class:'btn', 'aria-label':'零用金結算', onclick:() => openCashSettle(F)}, '結算') : null,
+      h('button', {class:'btn ghost', 'aria-label':'零用金結算紀錄', onclick:openCashSettleHistory}, '結算紀錄')));
+}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashSettleForTest:{settlePlan, openCashSettle:(...x) => openCashSettle(...x), openCashSettleHistory, openCashSettleView}}); } catch (_) {}
 function cashView(){
   const wrap = h('div');
   const U = S.ui.cashU;
@@ -16839,7 +16962,7 @@ function cashView(){
   wrap.append(
     h('div', {class:'panel ledger', 'aria-label':'零用金結餘'}, h('div', {class:'row'}, h('span', {text:'目前零用金結餘'}), h('b', {class:q.total < 0 ? 'overdue' : '', text:money(q.total)})),
       ...q.funds.map((f, i) => h('div', {class:'row', 'aria-label':'結餘 ' + f.name}, h('span', {text:'　' + (i + 1) + '）' + f.name}), h('b', {class:f.bal < 0 ? 'overdue' : '', text:money(f.bal)})))),
-    fundChips,
+    fundChips, cashSettlePanel(q.fund),
     h('div', {class:'panel ledger', 'aria-label':'期間收支'},
       h('div', {class:'row'}, h('span', {text:'期間收入' + (q.fund ? '（含轉入）' : '')}), h('span', {text:money(q.tin)})), h('div', {class:'row'}, h('span', {text:'期間支出' + (q.fund ? '（含轉出）' : '')}), h('span', {text:money(q.tout)})),
       U.cat ? null : h('div', {class:'row'}, h('span', {text:'期初 → 期末'}), h('span', {text:money(q.opening) + ' → ' + money(q.end)}))),
@@ -17449,7 +17572,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gp';
+const APP_VERSION = '2026.10.11-gq';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
