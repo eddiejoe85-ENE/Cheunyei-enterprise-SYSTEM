@@ -16954,6 +16954,33 @@ function openCashSettle(F0){
   };
   put(sh.bodyEl, box); sh.footEl.append(btn); paint();
 }
+/* -gu：結算紀錄輸出 PDF／列印。dsSettle＝表格資料（PDF 用）；settlePrintHTML＝A4 直式列印頁（同一份資料）。單據繳回狀態用「目前」的核取（結算後補勾的也會顯示） */
+function dsSettle(r){
+  const D = settleToD(r), scope = settleScopeName(r.scope), rows = (D.rows || []).concat((D.carry && D.carry.rows) || []);
+  const ord = L => L.map((x, i) => [x, i]).sort((a, b) => String(a[0].d).localeCompare(String(b[0].d)) || a[1] - b[1]).map(x => x[0]);
+  const cols = (rc, ex) => [XC('日期', 'text', 12), XC('項目', 'text', 14), XC('說明', 'text', 30), XC('零用金', 'text', 14), XC('金額', 'money', 14), ...(rc ? [XC('單據', 'text', 10)] : [])];
+  const line = (x, rc) => [x.d, x.t === 'xfer' ? '轉撥' : cashCatName(x.c), String(x.n || '') + (x.carry ? '（轉下期）' : ''), x.f ? cashFundName(x.f) : '', x.t === 'xfer' && !x.a ? x.m : Math.abs(x.a || 0), ...(rc ? [rcOn(x.k, null) ? '已繳回' : '未繳回'] : [])];
+  const sec = (name, kind, rc) => { const L = ord(rows.filter(x => settleKind(x) === kind)); return L.length ? {name:name + '（' + L.length + ' 筆）', cols:cols(rc), rows:L.map(x => line(x, rc)), foot:kind === 'xfer' ? null : ['合計', '', '', '', r2(L.reduce((a, x) => a + Math.abs(x.a || 0), 0))].concat(rc ? [''] : [])} : null; };
+  const sum = [['期初結餘（上次結算）', D.opening], ['＋ 貨款代收（' + D.pay.n + ' 筆）', D.pay.sum]];
+  if (D.oin.n) sum.push(['＋ 其他收入（' + D.oin.n + ' 筆）', D.oin.sum]);
+  if (settleScope(r.scope) && D.xin) sum.push(['＋ 轉入', D.xin]);
+  sum.push(['－ 費用支出（' + D.exp.n + ' 筆）', D.exp.sum]);
+  if (settleScope(r.scope) && D.xout) sum.push(['－ 轉出', D.xout]);
+  sum.push(['期末結餘（結算後）', D.closing]);
+  if (D.carry && D.carry.n) sum.push(['（不含）轉下期：單據未繳回 ' + D.carry.n + ' 筆', D.carry.sum]);
+  const secs = [{name:'結算摘要', cols:[XC('項目', 'text', 50), XC('金額', 'money', 18)], rows:sum}, sec('貨款代收明細', 'pay', false), sec('費用支出明細', 'exp', true), sec('其他收入明細', 'oin', false), sec('轉撥明細', 'xfer', false),
+    {name:'簽核', cols:[XC('結算人', 'text', 20), XC('主管覆核', 'text', 20), XC('日期', 'text', 16)], rows:[[r.by ? who(r.by) : '', '', r.date], ['', '', '']]}].filter(Boolean);
+  return {title:'零用金結算　' + scope, sub:(S.set.name || '') + '　結算日 ' + r.date + '　結算到 ' + r.cutDate + (r.cutNote ? '（' + r.cutNote + '）' : '') + (r.note ? '　備註：' + r.note : ''), filename:'零用金結算_' + scope, sections:secs};
+}
+function settlePrintHTML(r, standalone){
+  const e = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c])), ds = dsSettle(r);
+  const fmt = (c, v) => c.type === 'money' ? e(money(v)) : e(v);
+  const tbl = x => '<h2>' + e(x.name) + '</h2><table><thead><tr>' + x.cols.map(c => '<th' + (c.type === 'money' ? ' class="n"' : '') + '>' + e(c.label) + '</th>').join('') + '</tr></thead><tbody>' +
+    x.rows.map(rw => '<tr>' + x.cols.map((c, i) => '<td' + (c.type === 'money' ? ' class="n"' : '') + '>' + (rw[i] === '' || rw[i] == null ? '&nbsp;' : fmt(c, rw[i])) + '</td>').join('') + '</tr>').join('') +
+    (x.foot ? '<tr class="f">' + x.cols.map((c, i) => '<td' + (c.type === 'money' ? ' class="n"' : '') + '>' + (x.foot[i] === '' || x.foot[i] == null ? '&nbsp;' : '<b>' + fmt(c, x.foot[i]) + '</b>') + '</td>').join('') + '</tr>' : '') + '</tbody></table>';
+  const css = '@page{size:A4 portrait;margin:12mm}body{font:10pt "Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;color:#000}h1{font-size:15pt;margin:0 0 2px}h2{font-size:11pt;margin:14px 0 4px}p{margin:0 0 6px;font-size:9pt}table{width:100%;border-collapse:collapse;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #444;padding:3px 5px;text-align:left;vertical-align:top;overflow-wrap:anywhere}th{background:#eee}.n{text-align:right;white-space:nowrap}.f td{background:#f6f6f6}.bar{margin-bottom:8px}@media print{.bar{display:none}}';
+  return '<!DOCTYPE html><html lang="zh-Hant"><head><meta charset="utf-8"><title>' + e(ds.title) + '</title><style>' + css + '</style></head><body>' + (standalone ? '<div class="bar"><button onclick="window.print()">列印</button><span>　紙張選 A4（直式），比例 100%。</span></div>' : '') + '<h1>' + e(ds.title) + '</h1><p>' + e(ds.sub) + '</p>' + ds.sections.map(tbl).join('') + '</body></html>';
+}
 const settleToD = r => ({F:r.scope, opening:r.opening || 0, closing:r.closing || 0, pay:{n:r.payN || 0, sum:r.paySum || 0}, exp:{n:r.expN || 0, sum:r.expSum || 0}, oin:{n:r.oinN || 0, sum:r.oinSum || 0}, xin:r.xin || 0, xout:r.xout || 0, xn:r.xn || 0, rows:r.rows || [], carry:{n:r.carryN || 0, sum:r.carrySum || 0, rows:(r.carry || []).map(x => ({...x, carry:true}))}});
 function openCashSettleView(id){
   const r0 = S.cashbook[id]; if (!r0 || r0.dir !== 'settle') return;
@@ -16961,12 +16988,14 @@ function openCashSettleView(id){
   const latest = settleList(rec.scope).slice(-1)[0];
   const paint = () => setKids(box,
     h('div', {class:'panel ledger', 'aria-label':'結算資訊'}, h('div', {class:'row'}, h('span', {text:'範圍'}), h('b', {text:settleScopeName(rec.scope)})), h('div', {class:'row'}, h('span', {text:'結算日'}), h('span', {text:fmtDT(rec.at)})),
-      h('div', {class:'row'}, h('span', {text:'結算到'}), h('span', {style:'text-align:right', text:rec.cutDate + '　' + (rec.cutNote || '')})), rec.note ? h('div', {class:'row'}, h('span', {text:'備註'}), h('span', {text:rec.note})) : null),
+      h('div', {class:'row'}, h('span', {style:'white-space:nowrap', text:'結算到'}), h('span', {style:'text-align:right;flex:1;margin-left:12px', text:rec.cutDate + '　' + (rec.cutNote || '')})), rec.note ? h('div', {class:'row'}, h('span', {text:'備註'}), h('span', {text:rec.note})) : null),
     ...settleBody(settleToD(rec), st, paint, null), rec.trimmed ? h('p', {class:'note', text:'這次紀錄太多，明細只保留最後 2000 筆；上面的合計是完整的。'}) : null,
     S.isAdmin && latest && latest.id === id ? h('button', {class:'btn plain', 'aria-label':'撤銷這次結算', style:'margin-top:12px', onclick:async () => {
       if (!await dialog({title:'撤銷這次結算？', msg:'會回到上一次結算的狀態，這次結算到的紀錄會重新變成「還沒結算」。收支本身不會改。', ok:'撤銷', danger:true})) return;
       const ok = await run(async () => { await S.db.doc('cashbook/' + id).delete(); return true; }); if (ok){ toast('已撤銷'); sh.forceClose(); } }}, '撤銷這次結算（只有最近一次可以）') : null);
   put(sh.bodyEl, box); paint();
+  sh.footEl.append(h('button', {class:'btn ghost grow', 'aria-label':'結算存成PDF', onclick:() => savePdf(dsSettle(rec), dsSettle(rec).filename, false)}, '存成 PDF'),
+    h('button', {class:'btn grow', 'aria-label':'列印結算', onclick:() => printNow(settlePrintHTML(rec, false), dsSettle(rec).filename + '_' + rec.date + '.html', () => settlePrintHTML(rec, true))}, '🖨 列印'));
 }
 function openCashSettleHistory(){
   const sh = sheet({title:'零用金結算紀錄'}), box = h('div');
@@ -16984,7 +17013,7 @@ function cashSettlePanel(F){
     h('div', {class:'btns', style:'margin:8px 0 12px'}, can('cash') ? h('button', {class:'btn', 'aria-label':'零用金結算', onclick:() => openCashSettle(F)}, '結算') : null,
       h('button', {class:'btn ghost', 'aria-label':'零用金結算紀錄', onclick:openCashSettleHistory}, '結算紀錄')));
 }
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashSettleForTest:{settlePlan, openCashSettle:(...x) => openCashSettle(...x), openCashSettleHistory, openCashSettleView}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashSettleForTest:{dsSettle, settlePrintHTML, settlePlan, openCashSettle:(...x) => openCashSettle(...x), openCashSettleHistory, openCashSettleView}}); } catch (_) {}
 function cashView(){
   const wrap = h('div');
   const U = S.ui.cashU;
@@ -17608,7 +17637,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gt';
+const APP_VERSION = '2026.10.11-gu';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
