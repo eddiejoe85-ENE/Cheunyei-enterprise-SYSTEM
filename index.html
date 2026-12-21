@@ -445,7 +445,7 @@ html[data-ui="laptop"] .nav-fold .i{width:20px;height:20px}
 html[data-ui="laptop"][data-nav="mini"] .nav{width:76px;padding-left:10px;padding-right:10px}
 html[data-ui="laptop"][data-nav="mini"] #app{margin-left:76px}
 html[data-ui="laptop"][data-nav="mini"] .nav button{justify-content:center;padding-left:0;padding-right:0}
-html[data-ui="laptop"][data-nav="mini"] .nav button span,html[data-ui="laptop"][data-nav="mini"] .nav-chev,html[data-ui="laptop"][data-nav="mini"] .nb-t{display:none}
+html[data-ui="laptop"][data-nav="mini"] .nav button span:not(.emo):not(.i),html[data-ui="laptop"][data-nav="mini"] .nav-chev,html[data-ui="laptop"][data-nav="mini"] .nb-t{display:none}
 html[data-ui="laptop"][data-nav="mini"] .nav-brand{justify-content:center;padding-left:0;padding-right:0}
 html[data-ui="laptop"][data-nav="mini"] .toast{left:calc(50% + 38px)}
 /* --- 電腦版上方列 --- */
@@ -1451,9 +1451,9 @@ function drawNav(){
     const go = fn => () => { fn(); S.ui.moreQ = ''; window.scrollTo(0, 0); draw(); };
     nav.replaceChildren(
       navBrand(),
-      h('button', {'aria-label':'首頁', 'aria-current':S.tab === 'home' ? 'page' : null, onclick:go(() => { S.tab = 'home'; })}, emoIcon('home'), h('span', {text:'首頁'})),
-      ...groups.map(([t]) => h('button', {'aria-label':'分類 ' + t, 'aria-current':cur === t ? 'page' : null, onclick:go(() => { S.tab = 'more'; S.ui.moreOpen = t; })}, emoIcon(menuCatIcon(t)), h('span', {text:t}), h('small', {class:'nav-chev', 'aria-hidden':'true', text:'›'}))),
-      h('button', {'aria-label':'全部功能', 'aria-current':S.tab === 'more' && !S.ui.moreOpen ? 'page' : null, onclick:go(() => { S.tab = 'more'; S.ui.moreOpen = ''; })}, emoIcon('more'), h('span', {text:'全部功能'})),
+      h('button', {'aria-label':'首頁', title:'首頁', 'aria-current':S.tab === 'home' ? 'page' : null, onclick:go(() => { S.tab = 'home'; })}, emoIcon('home'), h('span', {text:'首頁'})),
+      ...groups.map(([t]) => h('button', {'aria-label':'分類 ' + t, title:t, 'aria-current':cur === t ? 'page' : null, onclick:go(() => { S.tab = 'more'; S.ui.moreOpen = t; })}, emoIcon(menuCatIcon(t)), h('span', {text:t}), h('small', {class:'nav-chev', 'aria-hidden':'true', text:'›'}))),
+      h('button', {'aria-label':'全部功能', title:'全部功能', 'aria-current':S.tab === 'more' && !S.ui.moreOpen ? 'page' : null, onclick:go(() => { S.tab = 'more'; S.ui.moreOpen = ''; })}, emoIcon('more'), h('span', {text:'全部功能'})),
       navFoldBtn());
     return;
   }
@@ -1654,7 +1654,7 @@ const todoDot = x => x.urgent ? 'red' : (TODO_DOT[x.key] || (/稅/.test(x.key) ?
 const navMini = () => { try { return localStorage.getItem('uiNavMini') === '1'; } catch (_) { return false; } };
 const setNavMini = v => { try { localStorage.setItem('uiNavMini', v ? '1' : '0'); } catch (_) {} document.documentElement.dataset.nav = v ? 'mini' : ''; };
 const navBrand = () => h('div', {class:'nav-brand', 'aria-label':'系統名稱'}, h('span', {class:'nb-logo', 'aria-hidden':'true', text:String(S.set.name || '進銷存').charAt(0)}), h('span', {class:'nb-t'}, h('b', {text:S.set.name || '進銷存'}), h('small', {text:'企業管理系統'})));
-const navFoldBtn = () => { const mini = navMini(); return h('button', {class:'nav-fold', 'aria-label':mini ? '展開選單' : '收合選單', onclick:() => { setNavMini(!navMini()); drawNav(); }}, icon('menu'), h('span', {text:mini ? '展開選單' : '收合選單'})); };
+const navFoldBtn = () => { const mini = navMini(); return h('button', {class:'nav-fold', title:mini ? '展開選單' : '收合選單', 'aria-label':mini ? '展開選單' : '收合選單', onclick:() => { setNavMini(!navMini()); drawNav(); }}, icon('menu'), h('span', {text:mini ? '展開選單' : '收合選單'})); };
 const toggleFs = () => { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch (_) {} };
 function openHelp(){
   const sh = sheet({title:'功能說明'}), g = foldGuide();
@@ -7556,7 +7556,7 @@ function openCollectForm(ids){
   }}, '確認送託收');
   put(sh.bodyEl, h('div', {class:'panel pad'}, kv('支票', notes.length + ' 張'), kv('合計金額', money(total)), kv('最早到期', notes.map(n => n.dueDate).sort()[0])),
     h('div', {style:'height:10px'}), fld('託收日期（拿去銀行的日子）', h('input', {class:'in', type:'date', value:st.date, 'aria-label':'託收日期', onchange:e => { st.date = e.target.value || today(); }})),
-    fld('託收銀行', h('input', {class:'in', list:'colBankList', value:st.bank, placeholder:'選填，例如 台灣銀行三重分行', 'aria-label':'託收銀行', autocomplete:'off', oninput:e => { st.bank = e.target.value; }})), h('datalist', {id:'colBankList'}, ...colBanks().map(b => h('option', {value:b}))),
+    fld('託收銀行', h('input', {class:'in', list:'colBankList', value:st.bank, placeholder:'選填，例如 台灣銀行三重分行 帳號 123-456-789（會顯示在代收清單的「代收帳號」）', 'aria-label':'託收銀行', autocomplete:'off', oninput:e => { st.bank = e.target.value; }})), h('datalist', {id:'colBankList'}, ...colBanks().map(b => h('option', {value:b}))),
     fld('備註', h('input', {class:'in', placeholder:'選填', 'aria-label':'備註', oninput:e => { st.note = e.target.value; }})),
     h('p', {class:'hint', text:'建立後，這些支票的狀態會變成「託收中」，並記錄託收日；之後在代收單裡登記兌現或退票。'}));
   sh.footEl.append(btn);
@@ -7605,6 +7605,44 @@ function openCollect(id){
     return {body, foot};
   });
 }
+/* -gv：代收清單（未代收／已代收）。欄位依序：流水編號、代收日期、支票銀行、帳號、支票號碼、到期日、票面金額、代收帳號、客戶名稱。
+   未代收＝持有中的收票；已代收＝託收中＋已兌現。代收日期＝送銀行託收的日期；代收帳號＝代收單的託收銀行／帳號（建立代收單時填的文字）。 */
+function bankListRows(seg, o){
+  o = o || {}; const todo = seg === 'todo';
+  const L = Object.values(S.notes).filter(n => n.dir === 'in' && n.status !== 'void' && (todo ? n.status === 'holding' : (o.st === 'deposited' ? n.status === 'deposited' : o.st === 'cashed' ? n.status === 'cashed' : (n.status === 'deposited' || n.status === 'cashed'))))
+    .filter(n => { const d = (todo ? n.issueDate : n.depositDate) || ''; return !((o.from && d < o.from) || (o.to && d > o.to)); })
+    .sort((a, b) => todo ? String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || String(a.no).localeCompare(String(b.no)) : String(a.depositDate || '').localeCompare(String(b.depositDate || '')) || String(a.dueDate || '').localeCompare(String(b.dueDate || '')) || String(a.no).localeCompare(String(b.no)));
+  return L.map((n, i) => ({n, seq:String(i + 1).padStart(3, '0'), cdate:todo ? '' : (n.depositDate || ''), bank:n.bank || '', acct:n.acct || '', no:n.no || '', due:n.dueDate || '', amt:Number(n.amount) || 0, cacct:todo ? '' : (n.depositNote || (S.collects[n.collectId] || {}).bank || ''), cust:partyName(n.partnerId), id:n.id}));
+}
+function dsBankList(seg, o){
+  o = o || {}; const rows = bankListRows(seg, o), tot = r2(rows.reduce((a, r) => a + r.amt, 0)), todo = seg === 'todo', nm = todo ? '未代收' : '已代收';
+  const cols = [XC('流水編號', 'text', 10), XC('代收日期', 'text', 12), XC('支票銀行', 'text', 16), XC('帳號', 'text', 16), XC('支票號碼', 'text', 14), XC('到期日', 'text', 12), XC('票面金額', 'money', 14), XC('代收帳號', 'text', 20), XC('客戶名稱', 'text', 20)];
+  return {title:nm + '支票清單', sub:(S.set.name || '') + '　' + (todo ? '收票日' : '代收日期') + ' ' + (o.from || '不限') + ' ~ ' + (o.to || '不限') + (!todo && o.st === 'deposited' ? '　只列託收中' : !todo && o.st === 'cashed' ? '　只列已兌現' : '') + '　共 ' + rows.length + ' 張　合計 ' + money(tot), filename:nm + '支票清單', count:rows.length, total:tot,
+    sections:[{name:nm + '支票（' + rows.length + ' 張）', cols, rows:rows.map(r => [r.seq, r.cdate, r.bank, r.acct, r.no, r.due, r.amt, r.cacct, r.cust]), foot:['合計', '', '', '', rows.length + ' 張', '', tot, '', '']}]};
+}
+function openBankList(){
+  const st = {seg:'todo', from:'', to:'', st:'all'};
+  liveSheet({wide:{key:'banklist', on:true}, title:'代收清單'}, ['notes', 'collects', 'partners'], sh => {
+    const box = h('div'), todo = () => st.seg === 'todo';
+    const paint = () => {
+      const o = {from:st.from, to:st.to, st:st.st}, A = bankListRows('todo', {}), B = bankListRows('done', {}), rows = bankListRows(st.seg, o), tot = r2(rows.reduce((a, r) => a + r.amt, 0));
+      const seg = h('div', {class:'chips', style:'padding-top:0'}, [['todo', '未代收（' + A.length + ' 張）'], ['done', '已代收（' + B.length + ' 張）']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.seg === k, 'aria-label':'代收清單 ' + (k === 'todo' ? '未代收' : '已代收'), onclick:() => { st.seg = k; paint(); }}, t)));
+      const sub = !todo() ? h('div', {class:'chips', style:'padding-top:0'}, [['all', '全部'], ['deposited', '託收中'], ['cashed', '已兌現']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.st === k, 'aria-label':'已代收 ' + t, onclick:() => { st.st = k; paint(); }}, t))) : null;
+      const dIn = k => h('input', {class:'in', type:'date', value:st[k], 'aria-label':k === 'from' ? '代收清單起' : '代收清單迄', onchange:e => { st[k] = e.target.value || ''; paint(); }});
+      const th = (t, cls) => h('th', {class:cls || '', style:'white-space:nowrap', text:t}), td = (t, cls) => h('td', {class:cls || '', style:'vertical-align:top;text-align:left;overflow-wrap:anywhere', text:t});
+      const tbl = rows.length ? h('div', {style:'overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:10px'}, h('table', {class:'tbl', 'aria-label':'代收清單表格', style:'font-size:13px'},
+        h('thead', null, h('tr', null, ['流水編號', '代收日期', '支票銀行', '帳號', '支票號碼', '到期日'].map(t => th(t)), th('票面金額', 'n'), th('代收帳號'), th('客戶名稱'))),
+        h('tbody', null, rows.map(r => h('tr', {'aria-label':'代收清單列 ' + r.no, style:'cursor:pointer', onclick:() => openNoteDetail(r.id)}, td(r.seq), td(r.cdate), td(r.bank), td(r.acct), td(r.no), td(r.due), h('td', {class:'n', style:'vertical-align:top;white-space:nowrap', text:money(r.amt)}), td(r.cacct), td(r.cust)))),
+        h('tfoot', null, h('tr', null, h('td', {style:'font-weight:700', text:'合計'}), h('td', {colspan:3, text:rows.length + ' 張'}), h('td'), h('td'), h('td', {class:'n', style:'font-weight:700;white-space:nowrap', text:money(tot)}), h('td'), h('td'))))) : h('div', {class:'panel empty', text:todo() ? '目前沒有未代收的支票' : '沒有符合條件的已代收支票'});
+      setKids(box, seg, sub, h('div', {class:'f2'}, fld(todo() ? '收票日 起' : '代收日期 起', dIn('from')), fld(todo() ? '收票日 迄' : '代收日期 迄', dIn('to'))),
+        h('div', {class:'panel ledger'}, h('div', {class:'row', 'aria-label':'代收清單合計'}, h('span', {text:rows.length + ' 張'}), h('b', {text:money(tot)}))), tbl,
+        h('div', {class:'btns', style:'margin-top:10px'}, see('export') ? h('button', {class:'btn ghost', 'aria-label':'匯出代收清單', onclick:() => openExport(dsBankList(st.seg, o))}, icon('down'), '匯出') : null,
+          h('button', {class:'btn', 'aria-label':'代收清單PDF', onclick:() => { if (!rows.length) return toast('沒有可輸出的支票'); savePdf(dsBankList(st.seg, o), dsBankList(st.seg, o).filename, true); }}, '存成 PDF')));
+    };
+    paint();
+    return {body:box};
+  });
+}
 function openCollections(){
   if (!fxGate('collections')) return;
   liveSheet({wide:{key:'collections', on:true}, title:'支票代收作業'}, ['notes', 'collects', 'partners'], sh => {
@@ -7633,7 +7671,7 @@ function openCollections(){
     const body = h('div', null, h('div', {class:'panel ledger'}, h('div', {class:'row'}, h('span', {text:'待託收（持有中）'}), h('span', {text:holding.length + ' 張　' + money(r2(holding.reduce((a, n) => a + n.amount, 0)))})),
       h('div', {class:'row'}, h('span', {text:'託收中的代收單'}), h('span', {text:openN + ' 張'}))), h('div', {style:'height:8px'}), box);
     paint();
-    return {body, foot:[goBtn]};
+    return {body, foot:[goBtn, h('button', {class:'btn ghost', 'aria-label':'代收清單', onclick:() => openBankList()}, '代收清單')]};
   });
 }
 
@@ -17013,7 +17051,7 @@ function cashSettlePanel(F){
     h('div', {class:'btns', style:'margin:8px 0 12px'}, can('cash') ? h('button', {class:'btn', 'aria-label':'零用金結算', onclick:() => openCashSettle(F)}, '結算') : null,
       h('button', {class:'btn ghost', 'aria-label':'零用金結算紀錄', onclick:openCashSettleHistory}, '結算紀錄')));
 }
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {cashSettleForTest:{dsSettle, settlePrintHTML, settlePlan, openCashSettle:(...x) => openCashSettle(...x), openCashSettleHistory, openCashSettleView}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {bankListForTest:{bankListRows, dsBankList, openBankList, openCollections}, cashSettleForTest:{dsSettle, settlePrintHTML, settlePlan, openCashSettle:(...x) => openCashSettle(...x), openCashSettleHistory, openCashSettleView}}); } catch (_) {}
 function cashView(){
   const wrap = h('div');
   const U = S.ui.cashU;
@@ -17637,7 +17675,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gu';
+const APP_VERSION = '2026.10.11-gw';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
