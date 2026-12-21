@@ -270,7 +270,7 @@ button.age-row.on{font-weight:700}
 .cam{position:fixed;inset:0;z-index:60;background:#000;display:flex;flex-direction:column}
 .cam video{flex:1;min-height:0;width:100%;object-fit:cover}
 .cam .reticle{position:absolute;left:10%;right:10%;top:32%;height:28%;border:2px solid rgba(255,255,255,.9);border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
-.cam-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:flex-end;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0}
+.cam-top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:flex-end;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 12px 0}
 .cam-bot{padding:14px 16px calc(14px + env(safe-area-inset-bottom,0px));background:rgba(0,0,0,.8);color:#fff}
 .cam-msg.ok{color:#7be0a8}.cam-msg.bad{color:#ff9a8a}
 .fcam video{transform:scaleX(-1)}.fring{position:absolute;left:15%;right:15%;top:12%;height:48%;border:3px solid rgba(255,255,255,.92);border-radius:50%;pointer-events:none;box-shadow:0 0 0 9999px rgba(0,0,0,.42)}
@@ -4299,7 +4299,8 @@ async function decodeImage(file){
 /* 條碼格式：商品常見的一維條碼和 QR Code */
 const ZX_FORMATS = Z => [Z.BarcodeFormat.EAN_13, Z.BarcodeFormat.EAN_8, Z.BarcodeFormat.UPC_A, Z.BarcodeFormat.UPC_E, Z.BarcodeFormat.CODE_128, Z.BarcodeFormat.CODE_39, Z.BarcodeFormat.CODE_93, Z.BarcodeFormat.ITF, Z.BarcodeFormat.CODABAR, Z.BarcodeFormat.QR_CODE, Z.BarcodeFormat.DATA_MATRIX];
 /* 相機即時掃描。瀏覽器有內建的 BarcodeDetector（Android Chrome）就用它；沒有（iPhone 的 Safari 就沒有）就用 ZXing 自己解碼畫面。 */
-async function openCamera(onCode){
+async function openCamera(onCode, opt){
+  opt = opt || {};
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return toast('這個瀏覽器沒有相機功能，請改用「拍照」或掃碼槍');
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}, width:{ideal:1280}, height:{ideal:720}}, audio:false}); }
@@ -4307,9 +4308,15 @@ async function openCamera(onCode){
   const video = h('video', {playsinline:'', autoplay:''}); video.muted = true; video.setAttribute('playsinline', ''); video.srcObject = stream;
   const msg = h('div', {class:'cam-msg', text:'把條碼對準框內'});
   let iv = null, closed = false, busy = false, last = '', lastT = 0;
-  const close = () => { closed = true; clearInterval(iv); stream.getTracks().forEach(t => t.stop()); ov.remove(); };
-  const ov = h('div', {class:'cam', role:'dialog', 'aria-label':'相機掃描'}, video, h('div', {class:'reticle'}), h('div', {class:'cam-top'}, h('button', {class:'btn', onclick:close}, '完成')), h('div', {class:'cam-bot'}, msg));
+  /* -gr：opt.torch＝啟動相機時打開閃光燈（補光），關閉相機時一定關掉。只有支援的裝置（多數 Android）才有；iPhone／iPad 的瀏覽器不開放，所以沒有這個按鈕 */
+  const vt = stream.getVideoTracks ? stream.getVideoTracks()[0] : null; let torchOn = false, torchOk = false;
+  try { torchOk = !!(opt.torch && vt && vt.getCapabilities && vt.getCapabilities().torch); } catch (_) {}
+  const setTorch = async on => { if (!torchOk) return false; try { await vt.applyConstraints({advanced:[{torch:!!on}]}); torchOn = !!on; } catch (_) { torchOk = torchOk && on === false; torchOn = false; } if (torchBtn){ torchBtn.setAttribute('aria-pressed', torchOn ? 'true' : 'false'); torchBtn.textContent = torchOn ? '閃光燈：開' : '閃光燈：關'; } return torchOn; };
+  const torchBtn = torchOk ? h('button', {class:'btn ghost', type:'button', 'aria-label':'閃光燈', 'aria-pressed':'false', onclick:() => setTorch(!torchOn)}, '閃光燈：關') : null;
+  const close = () => { closed = true; clearInterval(iv); if (torchOn && vt){ try { vt.applyConstraints({advanced:[{torch:false}]}); } catch (_) {} torchOn = false; } stream.getTracks().forEach(t => t.stop()); ov.remove(); };
+  const ov = h('div', {class:'cam', role:'dialog', 'aria-label':'相機掃描'}, video, h('div', {class:'reticle'}), h('div', {class:'cam-top'}, torchBtn, h('button', {class:'btn', onclick:close}, '完成')), h('div', {class:'cam-bot'}, msg));
   document.body.append(ov); video.play().catch(() => {});
+  if (torchOk) setTorch(true);
   let decode;
   if ('BarcodeDetector' in window){
     const det = new BarcodeDetector();
@@ -4547,7 +4554,7 @@ function openCount(sid){
     h('div', {class:'scanbox'}, icon('search'), scanIn),
     pickBox,
     h('div', {style:'display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap'},
-      h('button', {class:'btn ghost sm', onclick:() => openCamera(camManual() ? handleCam : handle)}, '相機掃描'),
+      h('button', {class:'btn ghost sm', onclick:() => openCamera(camManual() ? handleCam : handle, {torch:true})}, '相機掃描'),
       h('button', {class:'btn ghost sm', onclick:() => photoIn.click()}, '拍照掃描'), photoIn,
       h('span', {style:'flex:1'}), h('small', {text:'每次加'}), multiIn, syncEl),
     h('label', {class:'check', style:'margin-top:8px'}, h('input', {type:'checkbox', checked:camManual(), 'aria-label':'相機掃描數量自己輸入', onchange:e => setCamManual(e.target.checked)}), '相機掃描：掃到後帶入商品，數量自己輸入'),
@@ -16598,7 +16605,7 @@ const cashCatLabel = e => e.dir === 'xfer' ? '轉撥' : cashCatName(e.catId);
 const cashXferTxt = e => cashFundName(e.from) + ' → ' + cashFundName(e.to);
 function cashEntries(){
   const out = [], pn = id => (S.partners[id] || {}).name || '', af = cashAutoFund();
-  for (const [id, m] of Object.entries(S.cashbook)){ if (m.dir === 'settle') continue; out.push({key:'m' + id, id, manual:true, date:m.date, dir:m.dir, catId:m.dir === 'xfer' ? 'sys_xfer' : m.catId, amount:Number(m.amount) || 0, note:m.note || '', expId:m.expId || '', expNo:m.expNo || '', at:m.at || 0, fund:cashFundOf(m.fund),
+  for (const [id, m] of Object.entries(S.cashbook)){ if (m.dir === 'settle' || m.dir === 'rcpt') continue; out.push({key:'m' + id, id, manual:true, date:m.date, dir:m.dir, catId:m.dir === 'xfer' ? 'sys_xfer' : m.catId, amount:Number(m.amount) || 0, note:m.note || '', expId:m.expId || '', expNo:m.expNo || '', at:m.at || 0, fund:cashFundOf(m.fund),
     ...(m.dir === 'xfer' ? {from:cashFundOf(m.from), to:cashFundOf(m.to)} : {})}); }
   for (const pm of Object.values(S.payments)){
     if (pm.status === 'void' || pm.method !== 'cash' || !(pm.amount > 0)) continue;
@@ -16836,17 +16843,22 @@ const settleList = F => Object.entries(S.cashbook).filter(([, m]) => m.dir === '
 const settleAll = () => Object.entries(S.cashbook).filter(([, m]) => m.dir === 'settle').map(([id, m]) => ({...m, id})).sort((a, b) => (b.at || 0) - (a.at || 0));
 const settleScopeName = F => settleScope(F) ? cashFundName(F) : '全部（合計）';
 const settleKind = r => r.t === 'xfer' ? 'xfer' : (r.c === 'sys_pay' && r.a > 0 ? 'pay' : (r.a > 0 ? 'oin' : 'exp'));
-function settlePlan(F, endDate){
+function settlePlan(F, endDate, chk){
   F = settleScope(F);
   const all = cashEntries().filter(e => cashShows(e, F)), hist = settleList(F), last = hist.length ? hist[hist.length - 1] : null;
-  const isOld = e => !!last && (e.date < last.cutDate || (e.date === last.cutDate && (e.at || 0) <= (last.cutAt || 0))) && (e.at || 0) <= (last.at || 0);
+  /* -gt：上一次結算「單據未繳回」轉下期的費用，這次要再帶進來（就算日期在上次結算以前） */
+  const carrySet = new Set(last ? (last.carryKeys || []) : []);
+  const isOld = e => !!last && !carrySet.has(e.key) && (e.date < last.cutDate || (e.date === last.cutDate && (e.at || 0) <= (last.cutAt || 0))) && (e.at || 0) <= (last.at || 0);
   const settled = all.filter(isOld), pend = all.filter(e => !isOld(e)), inc = endDate ? pend.filter(e => e.date <= endDate) : pend;
-  const rows = inc.map(e => ({k:e.key, d:e.date, t:e.dir, c:e.catId, a:cashDelta(e, F), m:e.amount, n:e.note || '', f:e.dir === 'xfer' ? '' : e.fund, e})), sum = f => rows.filter(f).reduce((a, r) => r2(a + r.a), 0);
+  const allRows = inc.map(e => ({k:e.key, d:e.date, t:e.dir, c:e.catId, a:cashDelta(e, F), m:e.amount, n:e.note || '', f:e.dir === 'xfer' ? '' : e.fund, prev:carrySet.has(e.key), e}));
+  /* chk：判斷某筆費用的單據是否已繳回；沒給＝全部都算進這次結算（舊行為） */
+  const carryRows = chk ? allRows.filter(r => settleKind(r) === 'exp' && !chk(r.k)).map(r => ({...r, carry:true})) : [], carryK = new Set(carryRows.map(r => r.k));
+  const rows = allRows.filter(r => !carryK.has(r.k)), sum = f => rows.filter(f).reduce((a, r) => r2(a + r.a), 0);
   const kinds = {pay:rows.filter(r => settleKind(r) === 'pay'), exp:rows.filter(r => settleKind(r) === 'exp'), oin:rows.filter(r => settleKind(r) === 'oin'), xfer:rows.filter(r => settleKind(r) === 'xfer')};
-  const opening = cashBalance(settled, F), net = r2(rows.reduce((a, r) => a + r.a, 0)), le = inc.length ? inc[inc.length - 1] : null;
+  const opening = cashBalance(settled, F), net = r2(rows.reduce((a, r) => a + r.a, 0)), incK = inc.filter(e => !carryK.has(e.key)), le = incK.length ? incK[incK.length - 1] : null;
   let cut = le ? {date:le.date, at:le.at || 0, key:le.key, note:cashCatLabel(le) + (le.note ? ' ' + le.note : '') + '　' + money(le.amount)} : null;
   if (cut && last && (last.cutDate > cut.date || (last.cutDate === cut.date && (last.cutAt || 0) > cut.at))) cut = {date:last.cutDate, at:last.cutAt || 0, key:last.cutKey || '', note:last.cutNote || ''};
-  return {F, rows, kinds, opening, closing:r2(opening + net), net, last, cut, endDate, nPend:pend.length,
+  return {F, rows, kinds, opening, closing:r2(opening + net), net, last, cut, endDate, nPend:pend.length, carry:{n:carryRows.length, sum:r2(-carryRows.reduce((a, r) => a + r.a, 0)), rows:carryRows},
     pay:{n:kinds.pay.length, sum:sum(r => settleKind(r) === 'pay')}, exp:{n:kinds.exp.length, sum:r2(-sum(r => settleKind(r) === 'exp'))}, oin:{n:kinds.oin.length, sum:sum(r => settleKind(r) === 'oin')},
     xin:r2(sum(r => settleKind(r) === 'xfer' && r.a > 0)), xout:r2(-sum(r => settleKind(r) === 'xfer' && r.a < 0))};
 }
@@ -16855,6 +16867,17 @@ function cashOpenSrc(e){
   if (e.manual){ if (e.expId && S.expdocs[e.expId]) return openExpDetail(e.expId); if (can('cash') && S.cashbook[e.id]) openCashEntry({...S.cashbook[e.id], id:e.id}); return; }
   if (e.auto === 'payment') return openPaymentDetail(e.ref); if (e.auto === 'order') return openOrderDetail(e.ref); if (e.auto === 'fuel') return e.card ? openFuelCard(e.card) : openVehicle(e.ref);
   if (e.auto === 'maint') return can('vehicle') && S.maint[e.mid] ? openMaintForm(e.ref, S.maint[e.mid]) : openVehicle(e.ref);
+}
+/* -gs：費用單據「已繳回」核取。每筆費用一份小紀錄 cashbook/rc_<key>（dir:'rcpt'，不算收支），勾選＝建立、取消＝刪除；結算前後都可以勾 */
+const rcId = k => 'rc_' + String(k).replace(/[^\w-]/g, '_');
+const rcOn = (k, st) => st && st.rcv && Object.prototype.hasOwnProperty.call(st.rcv, k) ? !!st.rcv[k] : !!(S.cashbook[rcId(k)] && S.cashbook[rcId(k)].dir === 'rcpt');
+async function rcSet(k, on, st){
+  const ok = await run(async () => { const ref = S.db.doc('cashbook/' + rcId(k)); if (on) await ref.set({dir:'rcpt', key:String(k), by:S.meId || null, at:Date.now()}); else await ref.delete(); return true; });
+  if (ok){ st.rcv = st.rcv || {}; st.rcv[k] = on; } return ok;
+}
+async function rcSetMany(keys, st){
+  const ok = await run(async () => { for (const k of keys) await S.db.doc('cashbook/' + rcId(k)).set({dir:'rcpt', key:String(k), by:S.meId || null, at:Date.now()}); return true; });
+  if (ok){ st.rcv = st.rcv || {}; keys.forEach(k => { st.rcv[k] = true; }); } return ok;
 }
 /* 摘要＋明細（預覽和歷史紀錄共用）。d：{F, opening, closing, pay, exp, oin, xin, xout, rows}；rows：{d, t, c, a, m, n, e?} */
 function settleBody(d, st, repaint, openFn){
@@ -16865,31 +16888,44 @@ function settleBody(d, st, repaint, openFn){
     d.oin.n ? L('結算其他收入', '＋ 其他收入（' + d.oin.n + ' 筆）', money(d.oin.sum)) : null,
     F && d.xin ? L('結算轉入', '＋ 轉入', money(d.xin)) : null,
     L('結算費用支出', '－ 費用支出（' + d.exp.n + ' 筆）', money(d.exp.sum), d.exp.sum ? 'overdue' : ''),
+    d.carry && d.carry.n ? L('結算轉下期', '轉下期（單據未繳回 ' + d.carry.n + ' 筆，不算這次）', money(d.carry.sum)) : null,
     F && d.xout ? L('結算轉出', '－ 轉出', money(d.xout), 'overdue') : null,
     L('結算期末', '期末結餘（結算後）', money(d.closing), d.closing < 0 ? 'overdue' : ''));
-  const kinds = [['pay', '貨款代收', d.pay.n, d.pay.sum], ['exp', '費用支出', d.exp.n, d.exp.sum], ...(d.oin.n ? [['oin', '其他收入', d.oin.n, d.oin.sum]] : []), ...(d.xn ? [['xfer', '轉撥', d.xn, 0]] : [])];
+  const kinds = [['pay', '貨款代收', d.pay.n, d.pay.sum], ['exp', '費用支出', d.exp.n + (d.carry ? d.carry.n : 0), r2(d.exp.sum + (d.carry ? d.carry.sum : 0))], ...(d.oin.n ? [['oin', '其他收入', d.oin.n, d.oin.sum]] : []), ...(d.xn ? [['xfer', '轉撥', d.xn, 0]] : [])];
   if (!kinds.some(k => k[0] === st.tab)) st.tab = 'pay';
   const chips = h('div', {class:'chips', style:'padding:8px 0;flex-wrap:wrap', 'aria-label':'結算明細種類'}, kinds.map(([k, t, n, v]) => h('button', {class:'chip', 'aria-pressed':st.tab === k, 'aria-label':'結算明細 ' + t, onclick:() => { st.tab = k; repaint(); }}, t + '（' + n + ' 筆' + (k === 'xfer' ? '' : '　' + money(v)) + '）')));
-  const list = d.rows.filter(r => settleKind(r) === st.tab);
+  const list = d.rows.filter(r => settleKind(r) === st.tab).concat(st.tab === 'exp' && d.carry ? d.carry.rows || [] : []);
   const rowEl = r => h('button', {class:'row', 'aria-label':'結算明細 ' + (r.n || ''), onclick:() => { if (openFn && r.e) openFn(r.e); }},
-    h('span', {style:'min-width:0'}, h('b', {text:(st.tab === 'exp' ? '' : '') + (r.n || cashCatName(r.c))}), h('br'), h('small', {text:r.d + '　' + (r.t === 'xfer' ? '轉撥' : cashCatName(r.c)) + (r.f ? '　' + cashFundName(r.f) : '')})),
+    h('span', {style:'min-width:0'}, h('b', {text:(st.tab === 'exp' ? '' : '') + (r.n || cashCatName(r.c))}), h('br'), h('small', {text:r.d + '　' + (r.t === 'xfer' ? '轉撥' : cashCatName(r.c)) + (r.f ? '　' + cashFundName(r.f) : '') + (r.carry ? '　〔轉下期〕' : '') + (r.prev ? '　〔上期轉入〕' : '')})),
     h('span', {class:'right'}, h('b', {class:r.a < 0 ? 'overdue' : '', text:r.t === 'xfer' && !r.a ? '↔ ' + money(r.m) : (r.a >= 0 ? '+' : '−') + money(Math.abs(r.a))})));
   let detail;
   if (!list.length) detail = h('div', {class:'panel empty', text:'沒有這一類的紀錄'});
-  else if (st.tab === 'exp'){
-    const g = {}; for (const r of list) (g[r.c] || (g[r.c] = [])).push(r);
-    detail = h('div', null, Object.entries(g).sort((a, b) => b[1].reduce((x, r) => x - r.a, 0) - a[1].reduce((x, r) => x - r.a, 0)).map(([c, rs]) => h('div', {style:'margin-bottom:10px'},
-      h('div', {class:'sec-h', 'aria-label':'費用項目 ' + cashCatName(c)}, h('h2', {text:cashCatName(c) + '（' + rs.length + ' 筆）'}), h('b', {class:'overdue', text:'−' + money(rs.reduce((x, r) => r2(x - r.a), 0))})), h('div', {class:'panel'}, rs.map(rowEl)))));
-  } else detail = h('div', {class:'panel'}, list.map(rowEl));
+  else {
+    let ls = list.map((r, i) => [r, i]).sort((x, y) => String(x[0].d).localeCompare(String(y[0].d)) || x[1] - y[1]).map(x => x[0]);
+    if (st.tab === 'exp'){
+      const all = ls.slice(), miss = ls.filter(r => !rcOn(r.k, st));
+      if (st.onlyMiss) ls = miss;
+      const mSum = miss.reduce((a, r) => r2(a - r.a), 0);
+      const rcRow = r => h('div', {style:'display:flex;align-items:stretch;border-bottom:1px solid var(--line,#eee)'},
+        h('label', {style:'display:flex;align-items:center;padding:0 4px 0 12px;flex:none'}, h('input', {type:'checkbox', checked:rcOn(r.k, st), 'aria-label':'單據已繳回 ' + (r.n || cashCatName(r.c)), style:'width:24px;height:24px', onchange:async e => { const on = e.target.checked; if (!r.k){ e.target.checked = !on; return; } if (!await rcSet(r.k, on, st)) e.target.checked = !on; repaint(); }})),
+        h('div', {style:'flex:1;min-width:0'}, rowEl(r)));
+      detail = h('div', null,
+        h('div', {class:'note' + (miss.length ? ' warn' : ''), 'aria-label':'單據繳回統計', text:'☑ 勾選＝單據已繳回。已繳回 ' + (all.length - miss.length) + '／' + all.length + ' 筆' + (miss.length ? '；還沒繳回 ' + miss.length + ' 筆，' + money(mSum) : '；全部都繳回了')}),
+        typeof st.carry === 'boolean' ? h('label', {style:'display:flex;gap:10px;align-items:center;padding:6px 2px 10px;font-weight:600'}, h('input', {type:'checkbox', checked:st.carry, 'aria-label':'未繳回的費用轉下期', style:'width:24px;height:24px', onchange:e => { st.carry = e.target.checked; repaint(); }}), '還沒繳回單據的費用，轉到下一期再結算') : null,
+        miss.length && typeof st.carry === 'boolean' ? h('div', {class:'chips', style:'padding:0 0 8px'}, h('button', {class:'chip', 'aria-label':'全部標為已繳回', onclick:async () => { const ks = miss.filter(r => r.k).map(r => r.k); if (ks.length && await rcSetMany(ks, st)) repaint(); }}, '全部標為已繳回')) : null,
+        miss.length && miss.length < list.length || st.onlyMiss ? h('div', {class:'chips', style:'padding:0 0 8px'}, h('button', {class:'chip', 'aria-pressed':!!st.onlyMiss, 'aria-label':'只看未繳回', onclick:() => { st.onlyMiss = !st.onlyMiss; repaint(); }}, '只看還沒繳回的')) : null,
+        ls.length ? h('div', {class:'panel'}, ls.map(rcRow)) : h('div', {class:'panel empty', text:'都繳回了'}));
+    } else detail = h('div', {class:'panel'}, ls.map(rowEl));
+  }
   return [sum, h('div', {class:'sec-h', style:'margin-top:10px'}, h('h2', {text:'明細'})), chips, detail];
 }
 function openCashSettle(F0){
   if (!can('cash')) return toast('你的角色沒有這項操作的權限');
-  const st = {F:settleScope(F0 === undefined ? (S.ui.cashU || {}).fund : F0), end:today(), tab:'pay', note:''}, sh = sheet({title:'零用金結算', wide:{key:'cashsettle', on:false}}), box = h('div');
+  const st = {F:settleScope(F0 === undefined ? (S.ui.cashU || {}).fund : F0), end:today(), tab:'pay', note:'', carry:true}, sh = sheet({title:'零用金結算', wide:{key:'cashsettle', on:false}}), box = h('div');
   const btn = h('button', {class:'btn grow', 'aria-label':'確認結算'}, '確認結算');
   let busy = false;
   const paint = () => {
-    const P = settlePlan(st.F, st.end), last = P.last;
+    const P = settlePlan(st.F, st.end, st.carry ? k => rcOn(k, st) : null), last = P.last;
     P.xn = P.kinds.xfer.length;
     const scopeBar = h('div', {class:'chips', style:'padding:0 0 8px', 'aria-label':'結算範圍'}, [['', '全部（合計）'], ...CASH_FUNDS.map(f => [f.id, f.name])].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.F === k, 'aria-label':'結算範圍 ' + t, onclick:() => { st.F = k; paint(); }}, t)));
     const info = h('div', {class:'panel ledger', 'aria-label':'上次結算'},
@@ -16898,19 +16934,19 @@ function openCashSettle(F0){
       h('div', {class:'row'}, h('span', {text:'還沒結算的紀錄'}), h('b', {text:P.nPend + ' 筆'})));
     const endIn = h('input', {class:'in', type:'date', value:st.end, 'aria-label':'結算到日期', onchange:e => { st.end = e.target.value || today(); paint(); }});
     const cutTxt = P.rows.length ? h('div', {class:'note', 'aria-label':'結算到哪一筆'}, '這次結算到：' + (P.cut ? P.cut.date + '　' + P.cut.note : '')) : h('div', {class:'note warn', 'aria-label':'沒有可結算'}, '這個日期以前沒有還沒結算的紀錄');
-    setKids(box, scopeBar, info, fld('結算到日期（含）', endIn), cutTxt, ...settleBody({F:st.F, opening:P.opening, closing:P.closing, pay:P.pay, exp:P.exp, oin:P.oin, xin:P.xin, xout:P.xout, xn:P.xn, rows:P.rows}, st, paint, cashOpenSrc),
+    setKids(box, scopeBar, info, fld('結算到日期（含）', endIn), cutTxt, ...settleBody({F:st.F, opening:P.opening, closing:P.closing, pay:P.pay, exp:P.exp, oin:P.oin, xin:P.xin, xout:P.xout, xn:P.xn, rows:P.rows, carry:P.carry}, st, paint, cashOpenSrc),
       fld('備註（選填）', h('input', {class:'in', value:st.note, placeholder:'例如：12 月上半月', 'aria-label':'結算備註', oninput:e => { st.note = e.target.value; }})),
       h('small', {class:'hint', style:'display:block', text:'結算不會改動任何收支，只是記下「結算到這一筆」，下次從這一筆之後開始算。結算錯了，管理員可以在「結算紀錄」撤銷最近一次。'}));
     btn.disabled = !P.rows.length || busy;
     btn.onclick = async () => {
-      if (busy) return; const P2 = settlePlan(st.F, st.end);
+      if (busy) return; const P2 = settlePlan(st.F, st.end, st.carry ? k => rcOn(k, st) : null);
       if (!P2.rows.length) return toast('沒有可結算的紀錄');
-      if (P2.rows.length !== P.rows.length || P2.closing !== P.closing){ toast('資料剛剛有變動，請再確認一次'); return paint(); }
-      if (!await dialog({title:'確認結算？', msg:settleScopeName(st.F) + '：結算到 ' + P2.cut.date + '，共 ' + P2.rows.length + ' 筆，期末結餘 ' + money(P2.closing) + '。', ok:'結算'})) return;
+      if (P2.rows.length !== P.rows.length || P2.closing !== P.closing || P2.carry.n !== P.carry.n){ toast('資料剛剛有變動，請再確認一次'); return paint(); }
+      if (!await dialog({title:'確認結算？', msg:settleScopeName(st.F) + '：結算到 ' + P2.cut.date + '，共 ' + P2.rows.length + ' 筆，期末結餘 ' + money(P2.closing) + '。' + (P2.carry.n ? '\n\n⚠ 有 ' + P2.carry.n + ' 筆費用的單據還沒繳回（' + money(P2.carry.sum) + '），不算在這次結算，會轉到下一期再結算。' : ''), ok:'結算'})) return;
       busy = true; btn.disabled = true;
       const CAP = 2000, rows = P2.rows.slice(-CAP).map(r => ({k:r.k, d:r.d, t:r.t, c:r.c, a:r.a, m:r.m, n:String(r.n).slice(0, 80), f:r.f || ''}));
       const rec = {dir:'settle', scope:st.F, catId:'sys_settle', amount:0, date:today(), endDate:st.end, cutDate:P2.cut.date, cutAt:P2.cut.at, cutKey:P2.cut.key, cutNote:P2.cut.note.slice(0, 120), opening:P2.opening, closing:P2.closing,
-        payN:P2.pay.n, paySum:P2.pay.sum, expN:P2.exp.n, expSum:P2.exp.sum, oinN:P2.oin.n, oinSum:P2.oin.sum, xin:P2.xin, xout:P2.xout, xn:P2.xn, n:P2.rows.length, trimmed:P2.rows.length > CAP, rows, note:st.note.trim(), by:S.meId || null, at:Date.now()};
+        payN:P2.pay.n, paySum:P2.pay.sum, expN:P2.exp.n, expSum:P2.exp.sum, oinN:P2.oin.n, oinSum:P2.oin.sum, xin:P2.xin, xout:P2.xout, xn:P2.xn, n:P2.rows.length, trimmed:P2.rows.length > CAP, carryN:P2.carry.n, carrySum:P2.carry.sum, carryKeys:P2.carry.rows.map(r => r.k).slice(0, 3000), carry:P2.carry.rows.slice(0, 500).map(r => ({k:r.k, d:r.d, t:r.t, c:r.c, a:r.a, m:r.m, n:String(r.n).slice(0, 80), f:r.f || ''})), rows, note:st.note.trim(), by:S.meId || null, at:Date.now()};
       const ok = await run(async () => { await S.db.collection('cashbook').doc().set(rec); return true; });
       busy = false; btn.disabled = false;
       if (ok){ toast('已結算：' + settleScopeName(st.F) + '　期末結餘 ' + money(P2.closing)); sh.forceClose(); }
@@ -16918,7 +16954,7 @@ function openCashSettle(F0){
   };
   put(sh.bodyEl, box); sh.footEl.append(btn); paint();
 }
-const settleToD = r => ({F:r.scope, opening:r.opening || 0, closing:r.closing || 0, pay:{n:r.payN || 0, sum:r.paySum || 0}, exp:{n:r.expN || 0, sum:r.expSum || 0}, oin:{n:r.oinN || 0, sum:r.oinSum || 0}, xin:r.xin || 0, xout:r.xout || 0, xn:r.xn || 0, rows:r.rows || []});
+const settleToD = r => ({F:r.scope, opening:r.opening || 0, closing:r.closing || 0, pay:{n:r.payN || 0, sum:r.paySum || 0}, exp:{n:r.expN || 0, sum:r.expSum || 0}, oin:{n:r.oinN || 0, sum:r.oinSum || 0}, xin:r.xin || 0, xout:r.xout || 0, xn:r.xn || 0, rows:r.rows || [], carry:{n:r.carryN || 0, sum:r.carrySum || 0, rows:(r.carry || []).map(x => ({...x, carry:true}))}});
 function openCashSettleView(id){
   const r0 = S.cashbook[id]; if (!r0 || r0.dir !== 'settle') return;
   const rec = {...r0, id}, st = {tab:'pay'}, sh = sheet({title:'結算紀錄　' + rec.date, wide:{key:'cashsettle', on:false}}), box = h('div');
@@ -17572,7 +17608,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gq';
+const APP_VERSION = '2026.10.11-gt';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
