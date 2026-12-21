@@ -604,7 +604,7 @@ html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="lap
 .bd-empty{color:#7F90A8;padding:2em;text-align:center;font-size:1.2em}
 .bd-ft{flex:none;display:flex;gap:1.2em;align-items:center;padding:.5em 1.4em;border-top:1px solid #1E2A3B;color:#7F90A8;font-size:.85em}
 .bd-ft label{display:flex;align-items:center;gap:.4em;cursor:pointer}
-@media (max-width:900px){.bd-tiles{grid-template-columns:repeat(3,1fr)}.bd-main{grid-template-columns:1fr;overflow-y:auto}}
+@media (max-width:900px){.bd-main{grid-template-columns:1fr;overflow-y:auto}.bd-h{flex-wrap:wrap;gap:.5em .8em;padding:.5em 1em}.bd-h h1{font-size:1.3em}.bd-h .bd-clock{font-size:1.5em}}
 .hm-dp .sec-h h2{white-space:nowrap}.hm-dp .sec-h{flex-wrap:wrap}.dp-ctl{margin-left:auto}
 html[data-ui="phone"] .hm-dp .sec-h{gap:6px 10px}html[data-ui="phone"] .dp-date{margin-left:6px;font-size:12px}
 .dp-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1603,8 +1603,7 @@ function openShipBoard(){
       return h('div', {class:'bd-r', 'aria-label':'看板行程 ' + d.name + ' ' + r.label}, h('div', {class:'rh'}, h('b', {text:r.label + '行程　' + vehLabel(v)}), h('small', {text:countTxt(info) + '　' + info.items + ' 件　已送 ' + nDone + '／' + r.stops.length})),
         h('div', {class:'ar', text:'區域：' + info.areaTxt}), h('div', {class:'bd-b ' + stt, text:banner}), h('div', null, r.stops.map(stopEl)));
     };
-    const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'}), h('small', {text:'今天共 ' + countTxt(d.info) + '配送單'})),
-      h('div', {class:'ar', text:'區域：' + d.info.areaTxt + '　' + d.info.items + ' 件貨，' + d.runs.length + ' 趟'}), ...d.runs.map(r => runEl(d, r)));
+    const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'})), ...d.runs.map(r => runEl(d, r)));
     const listP = (cls, title, list) => h('div', {class:'bd-p ' + cls, 'aria-label':'看板' + title}, h('h3', null, title, h('b', {text:String(list.length)}), h('small', {text:'張'})),
       list.length ? list.slice(0, 30).map(o => h('div', {class:'it', 'aria-label':'看板' + title + ' ' + (o.no || o.id)}, h('span', null, isCo(o) ? h('span', {class:'tg', style:'color:#C084FC;margin-right:.3em', text:'訂'}) : null, stopCust(o), o.urgent ? h('span', {style:'color:#F87171;font-weight:700;margin-left:.4em;font-size:.85em', text:'早一點'}) : null), h('small', {text:areaOf(o) || ''}))) : h('small', {style:'color:#7F90A8', text:'沒有'}));
     const left = h('div', {class:'bd-scroll', 'data-bd':'d'}, M.drivers.length ? h('div', {class:'bd-grid'}, M.drivers.map(dcard)) : h('div', {class:'bd-empty', text:'今天還沒有排車的配送單'}));
@@ -1615,8 +1614,6 @@ function openShipBoard(){
       h('div', {class:'bd-h'}, h('h1', {text:'出貨即時看板'}), h('span', {class:'bd-day', 'aria-label':'看板日期', text:day.replace(/-/g, '/') + '（' + WDN[d0.getDay()] + '）'}), clock,
         document.documentElement.requestFullscreen ? h('button', {'aria-label':'看板全螢幕', onclick:toggleFs}, '全螢幕') : null,
         h('button', {'aria-label':'關閉看板', onclick:() => api.close()}, '關閉')),
-      h('div', {class:'bd-tiles'}, tile('', '配送人員', M.drivers.length + ' 人'), tile('', '配送單', M.docs + ' 張'), tile('done', '已送達', M.done + ' 張'), tile('done', '已完成趟', M.runDone), tile('run', '配送中趟', M.runRun), tile('wait', '尚未出車趟', M.runWait), tile('un', '還沒排車', M.un.length + ' 張')),
-      h('div', {class:'bd-prog', 'aria-label':'看板送達進度'}, h('small', {text:'配送單送達進度'}), h('div', {class:'bar'}, h('i', {style:'width:' + M.pct + '%'})), h('b', {text:M.pct + '%'}), h('small', {text:M.items + ' 件貨' + (M.mk ? '　含缺件補送 ' + M.mk + ' 站' : '')})),
       h('div', {class:'bd-main'}, h('div', {class:'bd-col'}, h('h2', {text:'配送人員的行程（同出車作業）'}), left), h('div', {class:'bd-col'}, h('h2', {text:'待處理'}), right)),
       h('div', {class:'bd-ft'}, h('label', null, h('input', {type:'checkbox', checked:U.auto, 'aria-label':'自動捲動', onchange:e => { U.auto = e.target.checked; }}), '內容太多時自動捲動'), h('span', {text:'資料即時更新，每 30 秒也會自動重畫　Esc 關閉'})));
     tick();
@@ -4506,10 +4503,12 @@ function openCount(sid){
     const cb = cartonOf(p) ? cartonInputs(p, {step:true, get:() => mine[pid], done:() => scanIn.focus(),
       set:(t, fin) => { setQty(pid, t); putQty(); if (fin) paint(); },
       clear:fin => { if (mine[pid] != null){ delete mine[pid]; queueSave(); } putQty(); if (fin) paint(); }}) : null;
-    const zeroSlot = h('div'), allSlot = h('div'), cancelSlot = h('div');
+    const zeroSlot = h('div'), allSlot = h('div'), cancelSlot = h('div'), stockSlot = h('div', {class:'note', 'aria-label':'目前庫存', style:'margin:8px 0 0;text-align:center;font-size:1.1em'});
+    const paintStock = () => { if ((S.counts[sid] || s0).blind){ stockSlot.style.display = 'none'; return; } const q = stockAt(pid, s0.wh || WH_MAIN), c = cartonOf(p), u = p.unit || ''; stockSlot.textContent = '目前庫存 ' + num(q) + (u ? ' ' + u : '') + (c && q >= c ? '（約 ' + Math.floor(r3(q / c)) + ' 箱' + (r3(q % c) ? ' ' + num(r3(q % c)) + ' ' + u : '') + '）' : ''); };
+    paintStock();
     const step = d => { addQty(pid, d); putQty(); if (cb) cb.refresh(true); paint(); };
     setKids(lastBox, h('div', {class:'panel pad', style:'margin-top:12px'},
-      h('div', {class:'lg', text:p.name}), h('small', {text:p.sku + (p.barcode ? '　' + p.barcode : '') + (p.unit ? '　單位 ' + p.unit : '')}),
+      h('div', {class:'lg', text:p.name}), h('small', {text:p.sku + (p.barcode ? '　' + p.barcode : '') + (p.unit ? '　單位 ' + p.unit : '')}), stockSlot,
       shelfAll(p, s0.wh || WH_MAIN).length > 1 ? h('div', {class:'note warn', 'aria-label':'盤點架位', style:'margin:8px 0 0', text:'這個商品放在 ' + shelfAll(p, s0.wh || WH_MAIN).length + ' 個架位：' + shelfAll(p, s0.wh || WH_MAIN).join('、') + '。每個地方都要點，數量加起來再輸入。'}) : null,
       h('div', {class:'stepper', style:'margin-top:10px;justify-content:center'},
         h('button', {class:'btn ghost', 'aria-label':'減 1', onclick:() => step(-1)}, '−'),
@@ -4518,6 +4517,7 @@ function openCount(sid){
       cb ? cb.el : null, zeroSlot, allSlot, cancelSlot));
     return {sig, focus(){ qtyIn.focus(); try { qtyIn.select(); } catch (_) {} }, update(tot){
       const my = mine[pid], all = tot[pid];
+      paintStock();
       if (document.activeElement !== qtyIn) putQty();
       if (cb) cb.refresh();
       setKids(zeroSlot, my == null ? h('div', {style:'text-align:center;margin-top:8px'}, h('button', {class:'btn ghost sm', onclick:() => { setQty(pid, 0); putQty(); if (cb) cb.refresh(true); paint(); }}, '確認為 0（沒有庫存）')) : null);
@@ -4551,6 +4551,7 @@ function openCount(sid){
       h('button', {class:'btn ghost sm', onclick:() => photoIn.click()}, '拍照掃描'), photoIn,
       h('span', {style:'flex:1'}), h('small', {text:'每次加'}), multiIn, syncEl),
     h('label', {class:'check', style:'margin-top:8px'}, h('input', {type:'checkbox', checked:camManual(), 'aria-label':'相機掃描數量自己輸入', onchange:e => setCamManual(e.target.checked)}), '相機掃描：掃到後帶入商品，數量自己輸入'),
+    h('label', {class:'check', style:'margin-top:8px'}, h('input', {type:'checkbox', checked:!(S.counts[sid] || s0).blind, disabled:!canManage(), 'aria-label':'顯示帳上庫存', onchange:async e => { const on = e.target.checked; const ok = await run(async () => { await S.db.doc('counts/' + sid).update({blind:!on}); return true; }); if (!ok){ e.target.checked = !on; return; } lastView = null; paint(); }}), '盤點時顯示目前庫存（取消勾選＝盲盤，不顯示）' + (canManage() ? '' : '　（只有管理員或發起人可以改）')),
     statusEl, lastBox, progBox, listBox,
     h('div', {class:'btns', style:'margin-top:18px'},
       h('button', {class:'btn plain sm', onclick:async () => {
@@ -17448,7 +17449,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gn';
+const APP_VERSION = '2026.10.11-gp';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
