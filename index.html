@@ -1583,7 +1583,7 @@ function boardModel(day){
   const self = Object.values(S.orders || {}).filter(o => o.type === 'sale' && o.status !== 'void' && deliveryOf(o) === day && !map[o.id] && noTruckMethod(shipMethodOf(o)));
   const done = docs.filter(x => x.st.doneTime).length, cnt = k => allRuns.filter(r => runState(r) === k).length;
   /* -gx：各貨車今天的材數（上午／下午／合計）與載貨率；同一台車不論哪位配送人員，合併計算 */
-  const vids = [...new Set(allRuns.map(r => r.vid))], vehs = vids.map(vid => S.vehicles[vid]).filter(Boolean).map(v => { const L = vehLoad(v, day), miss = [...getTrip(day, v.id, 'am').stops, ...getTrip(day, v.id, 'pm').stops].reduce((a, st) => a + (ordOf(st.orderId) ? stopVolInfo(ordOf(st.orderId)).miss : 0), 0); return {v, L, miss}; }).sort((a, b) => vehLabel(a.v).localeCompare(vehLabel(b.v), 'zh-TW'));
+  const vids = [...new Set(allRuns.map(r => r.vid))], vehs = vids.map(vid => S.vehicles[vid]).filter(Boolean).map(v => { const L = vehLoad(v, day), miss = [...getTrip(day, v.id, 'am').stops, ...getTrip(day, v.id, 'pm').stops].reduce((a, st) => a + (ordOf(st.orderId) ? stopVolInfo(ordOf(st.orderId)).miss : 0), 0); return {v, L, miss, who:[...new Set(allRuns.filter(r => r.vid === v.id).map(r => { const d = drivers.find(x => x.runs.includes(r)); return d ? (d.name || '（未指定）') : ''; }).filter(Boolean))]}; }).sort((a, b) => vehLabel(a.v).localeCompare(vehLabel(b.v), 'zh-TW'));
   return {day, drivers, vehs, runState, un, self, docs:docs.length, done, items:runInfo(allRuns).items, runs:allRuns.length, runDone:cnt('done'), runRun:cnt('run'), runWait:cnt('wait'), pct:docs.length ? Math.round(done / docs.length * 100) : 0, mk:docs.filter(x => x.o.isMakeup).length};
 }
 function openShipBoard(){
@@ -1606,7 +1606,7 @@ function openShipBoard(){
       const info = runInfo([r]), stt = M.runState(r), v = S.vehicles[r.vid], dur = stt === 'done' ? (r.outAt && r.backAt ? minsBetween(r.outAt, r.backAt) : (hmMin(r.back) - hmMin(r.out))) : null;
       const banner = stt === 'done' ? '已完成　出車 ' + r.out + '　回到公司 ' + r.back + '　共花 ' + hmTxt(dur) : stt === 'run' ? '配送中　' + r.out + ' 出車' + (r.outAt ? '，已經 ' + hmTxt(minsBetween(r.outAt, Date.now())) : '') : '尚未出車';
       const nDone = r.stops.filter(x => x.doneTime).length, rOs = r.stops.map(x => ordOf(x.orderId)).filter(Boolean), rVol = r3(rOs.reduce((a, o) => a + orderVolume(o), 0)), rCap = bedCap(v), rPct = loadPct(rVol, rCap);
-      return h('div', {class:'bd-r', 'aria-label':'看板行程 ' + d.name + ' ' + r.label}, h('div', {class:'rh'}, h('b', {text:r.label + '行程　' + vehLabel(v)}), h('small', {text:countTxt(info) + '　' + info.items + ' 件　已送 ' + nDone + '／' + r.stops.length}), h('span', {class:'vol', 'aria-label':'看板行程材數 ' + d.name + ' ' + r.label, text:num(rVol) + ' 才' + (rPct != null ? '（載貨 ' + pctTxt(rPct) + '）' : '')})),
+      return h('div', {class:'bd-r', 'aria-label':'看板行程 ' + d.name + ' ' + r.label}, h('div', {class:'rh'}, h('b', {text:(d.name || '（未指定）') + '　' + r.label + '行程　' + vehLabel(v)}), h('small', {text:countTxt(info) + '　' + info.items + ' 件　已送 ' + nDone + '／' + r.stops.length}), h('span', {class:'vol', 'aria-label':'看板行程材數 ' + d.name + ' ' + r.label, text:num(rVol) + ' 才' + (rPct != null ? '（載貨 ' + pctTxt(rPct) + '）' : '')})),
         h('div', {class:'ar', text:'區域：' + info.areaTxt}), h('div', {class:'bd-b ' + stt, text:banner}), h('div', null, r.stops.map(stopEl)));
     };
     const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'})), ...d.runs.map(r => runEl(d, r)));
@@ -1614,8 +1614,8 @@ function openShipBoard(){
       list.length ? list.slice(0, 30).map(o => h('div', {class:'it', 'aria-label':'看板' + title + ' ' + (o.no || o.id)}, h('span', null, isCo(o) ? h('span', {class:'tg', style:'color:#C084FC;margin-right:.3em', text:'訂'}) : null, stopCust(o), o.urgent ? h('span', {style:'color:#F87171;font-weight:700;margin-left:.4em;font-size:.85em', text:'早一點'}) : null), h('small', {text:(areaOf(o) || '') + (volTxtB(o) ? '　' + volTxtB(o) : '')}))) : h('small', {style:'color:#7F90A8', text:'沒有'}));
     const left = h('div', {class:'bd-scroll', 'data-bd':'d'}, M.drivers.length ? h('div', {class:'bd-grid'}, M.drivers.map(dcard)) : h('div', {class:'bd-empty', text:'今天還沒有排車的配送單'}));
     const vehP = M.vehs.length ? h('div', {class:'bd-p veh', 'aria-label':'看板各貨車材數'}, h('h3', null, '各貨車材數', h('small', {text:'今天'})),
-      M.vehs.map(({v, L, miss}) => { const pc = L.cap ? L.pct : null, col = pc == null ? '#9FB0C6' : pc > 100 ? '#F87171' : pc >= 80 ? '#FBBF24' : '#4ADE80', sub = L.merged ? '全天 ' + num(L.total) + ' 才' : '上午 ' + num(L.va) + ' 才・下午 ' + num(L.vb) + ' 才';
-        return h('div', {class:'vr', 'aria-label':'看板貨車 ' + vehLabel(v)}, h('div', {class:'vh'}, h('b', {text:vehLabel(v)}), h('span', {class:'vt', text:num(L.total) + ' 才'}), pc != null ? h('span', {class:'vp', style:'color:' + col, text:pctTxt(pc)}) : null),
+      M.vehs.map(({v, L, miss, who}) => { const pc = L.cap ? L.pct : null, col = pc == null ? '#9FB0C6' : pc > 100 ? '#F87171' : pc >= 80 ? '#FBBF24' : '#4ADE80', sub = L.merged ? '全天 ' + num(L.total) + ' 才' : '上午 ' + num(L.va) + ' 才・下午 ' + num(L.vb) + ' 才';
+        return h('div', {class:'vr', 'aria-label':'看板貨車 ' + vehLabel(v)}, h('div', {class:'vh'}, h('b', {text:(who.length ? who.join('、') + '　' : '') + vehLabel(v)}), h('span', {class:'vt', text:num(L.total) + ' 才'}), pc != null ? h('span', {class:'vp', style:'color:' + col, text:pctTxt(pc)}) : null),
           pc != null ? h('div', {class:'vb'}, h('i', {style:'width:' + Math.min(pc, 100) + '%;background:' + col})) : null,
           h('small', {text:sub + (L.cap ? '　車斗 ' + num(L.cap) + ' 才' + (pc > 100 ? '　超載' : '') : '　沒設車斗尺寸') + (miss ? '　另有 ' + miss + ' 項沒設材積' : '')})); })) : null;
     const right = h('div', {class:'bd-scroll bd-side', 'data-bd':'s'}, vehP, listP('un', '還沒排車', M.un), listP('self', '自取／貨運', M.self));
@@ -17686,7 +17686,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gx';
+const APP_VERSION = '2026.10.11-gy';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
