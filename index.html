@@ -5191,7 +5191,7 @@ function openDocEditor(kind, pre){
   if (liveE) live.add(liveE);
   fillPartners();
   /* -da：客戶訂單的搜尋商品格放在已輸入的商品下面 */
-  const srchBelowD = kind === 'co', srchLblD = h('label', {class:'search', style:srchBelowD ? 'margin-top:10px' : null}, icon('search'), searchIn);
+  const srchBelowD = kind === 'co' || kind === 'po', srchLblD = h('label', {class:'search', style:srchBelowD ? 'margin-top:10px' : null}, icon('search'), searchIn);
   function pickVisD(){ if (!srchBelowD || !pickBox.firstChild) return; const sc = sh.bodyEl, b = sc.getBoundingClientRect(), r = pickBox.getBoundingClientRect(), t = srchLblD.getBoundingClientRect(), dy = Math.min(t.top - b.top - 8, r.bottom - b.bottom + 12); if (dy > 0) sc.scrollTop += dy; }
   put(sh.bodyEl,
     h('div', {class:'f'}, h('label', {text:PLABEL[D.partner]}),
@@ -9347,9 +9347,9 @@ const mtaxDefOK = pt => mtaxEligible(pt) && S.set.taxMode !== 'none' && (pt.taxT
 const isMonthTax = o => !!o && o.taxType === 'taxable' && o.taxMode === 'month';
 /* 月底算稅的銷貨單：這個帳款月份的月結稅金單據（還沒產生是 null） */
 const mtaxDocOf = o => { const pt = S.partners[o.partnerId]; if (!pt) return null; const M = docBillMonth(o, pt); return Object.values(S.orders).find(x => x.type === 'tax' && x.status !== 'void' && x.partnerId === pt.id && x.month === M) || null; };
-const mtaxDesc = o => '月結稅金：' + o.month + ' 帳銷貨額 ' + money(o.base) + ' × 發票 ' + num(o.ratio) + '% ＝ 發票金額 ' + money(o.invAmt) + '，稅率 ' + num(o.rate || taxRate()) + '%' + (mtaxSplOf(o) ? '；分 ' + o.spl.length + ' 張發票：' + invSplitTxt(o.spl) : '');
+const mtaxDesc = o => '月結稅金：' + o.month + ' 發票金額 ' + money(o.invAmt) + (mtaxSplOf(o) ? '；分 ' + o.spl.length + ' 張發票：' + invSplitTxt(o.spl) : '');
 /* 對帳單用：月結稅金的說明分行（分開開的每張一行） */
-const mtaxDescSegs = o => { const sp = mtaxSplOf(o), main = '月結稅金：' + o.month + ' 帳銷貨額 ' + money(o.base) + ' × 發票 ' + num(o.ratio) + '% ＝ 發票金額 ' + money(o.invAmt) + '，稅率 ' + num(o.rate || taxRate()) + '%';
+const mtaxDescSegs = o => { const sp = mtaxSplOf(o), main = '月結稅金：' + o.month + ' 發票金額 ' + money(o.invAmt);
   return sp ? [main + '；分 ' + sp.length + ' 張發票：', ...sp.map((x, i) => (i + 1) + '. ' + x.title + ' ' + num(x.pct) + '% ' + money(x.amt) + '（稅 ' + money(x.tax) + '）')] : [main]; };
 const mtaxNote = r => r.M + ' 帳月結稅金（發票開銷貨額 ' + num(r.ratio) + '%' + (r.spl ? '，分 ' + r.spl.length + ' 張發票' : '') + '）';
 /* 套印發票用：一行「貨款」＝發票金額，稅金照發票金額算 */
@@ -17686,7 +17686,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-gy';
+const APP_VERSION = '2026.10.11-ha';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
