@@ -1680,7 +1680,7 @@ function homeTitle(){
   const t = today(), d = new Date(t + 'T00:00:00');
   return h('div', {class:'hm-title', 'aria-label':'營運工作台'}, icon('home'), h('h2', {text:'營運工作台'}), h('span', {class:'hm-date', 'aria-label':'今天日期'}, icon('cal'), t.replace(/-/g, '/') + '（' + WDN[d.getDay()] + '）'));
 }
-/* 4 張摘要卡：待出貨訂單、待覆核單據、倉庫在庫、銷貨待沖帳（沒權限或沒開的不顯示） */
+/* 4 張摘要卡：待出貨訂單、待覆核單據、LINE 待審訂單、銷貨待沖帳（沒權限或沒開的不顯示） */
 function kpiData(){
   const out = [];
   if (fxOn('corder')){
@@ -1691,10 +1691,9 @@ function kpiData(){
     const n = pendingReviews().filter(x => canReviewDoc(x.k, x.d)).length;
     out.push({k:'rv', cls:'orange', ic:'kdoc', t:'待覆核單據', n, u:'張', sub:'', act:openReviewQueue});
   }
-  const ps = activeProducts();
-  if (ps.length && tabAllowed('inv')){
-    const rw = regionMainWh(), psR = rw ? ps.filter(p => carriedAt(p, rw.id)) : ps, stF = p => rw ? stockAt(p.id, rw.id) : stockOf(p.id);
-    out.push({k:'inv', cls:'green', ic:'kbox', t:(rw ? rw.name : '商品') + '在庫', n:psR.filter(p => stF(p) > 0).length, u:'項', sub:'', act:() => { S.ui.invLvl = ''; if (rw){ S.ui.invWh = rw.id; S.ui.invWhInit = true; } S.tab = 'inv'; draw(); }});
+  if ((can('sale') || S.isAdmin) && fxOn('lineOrders')){
+    const lp = linePending();
+    out.push({k:'lo', cls:'green', ic:'kbox', t:'LINE 待審訂單', n:lp.length, u:'張', sub:lp.length ? '最久已等 ' + lineAgoTxt(lp[0].createdAt) : '', act:openLineOrders});
   }
   if ((can('pay') || S.isAdmin) && fxOn('settle')){
     const cp = Object.values(S.orders).filter(cashPending), sum = r2(cp.reduce((a, o) => a + dueOf(o), 0));
@@ -17686,7 +17685,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-ha';
+const APP_VERSION = '2026.10.11-hb';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
