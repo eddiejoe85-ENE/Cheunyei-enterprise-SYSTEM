@@ -17760,7 +17760,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hi';
+const APP_VERSION = '2026.10.11-hj';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -18112,22 +18112,26 @@ function openProductInfo(pid, opts){
     const tq = all.reduce((a, r) => a + r.qty, 0), ta = all.reduce((a, r) => a + r.qty * r.price, 0);
     const mine = me ? every.find(r => r.pid === me) : null;
     const pick = price => { if (!opts.onPick) return; opts.onPick(price); toast('已套用單價 ' + money(price)); sh.forceClose(); };
+    const subOpts = {...opts, after:() => sh.forceClose()};
+    const applyBtn = (price, tag) => opts.onPick ? h('button', {class:'btn sm', style:'margin-left:8px;flex:none', 'aria-label':'套用單價 ' + tag, onclick:e => { e.stopPropagation(); pick(price); }}, '套用') : null;
     const srch = h('input', {class:'in', type:'search', placeholder:'搜尋客戶名稱', 'aria-label':'搜尋客戶', value:U.q, oninput:e => { U.q = e.target.value; U.n = 50; const pos = e.target.selectionStart; redraw(); const n = sh.bodyEl.querySelector('[aria-label="搜尋客戶"]'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } }});
     let box;
     if (!all.length) box = h('div', {class:'panel empty', text:every.length ? '這個條件下沒有銷售紀錄' : '這個商品還沒有銷售紀錄'});
     else if (U.mode === 'time'){
       const show = all.slice(0, U.n);
-      box = h('div', null, h('div', {class:'panel'}, show.map(r => h('button', {class:'row', 'aria-label':'歷史 ' + r.no, onclick:() => opts.onPick ? pick(r2(conv(r.price))) : openOrderDetail(r.id)},
+      box = h('div', null, h('div', {class:'panel'}, show.map(r => h('div', {class:'row', role:'button', tabindex:'0', 'aria-label':'歷史 ' + r.no, onclick:() => openCustProductTx(pid, r.pid, r.cust, subOpts)},
           h('span', {style:'min-width:0'}, h('b', {text:(r.pid && r.pid === me ? '★ ' : '') + r.cust}), h('br'), h('small', {text:r.date + '　' + r.no})),
-          h('span', {class:'right'}, h('b', {text:money(r2(r.price))}), h('br'), h('small', {text:num(r.qty) + ' ' + (p.unit || '')}))))),
+          h('span', {class:'right'}, h('b', {text:money(r2(r.price))}), h('br'), h('small', {text:num(r.qty) + ' ' + (p.unit || '')})),
+          applyBtn(r2(conv(r.price)), r.no)))),
         all.length > show.length ? h('button', {class:'btn ghost', style:'width:100%;margin-top:8px', 'aria-label':'顯示更多銷售歷史', onclick:() => { U.n += 50; redraw(); }}, '顯示更多（還有 ' + (all.length - show.length) + ' 筆）') : null);
     } else {
       const g = {};
       for (const r of all){ const k = r.pid || '_'; const b = g[k] || (g[k] = {pid:r.pid, cust:r.cust, n:0, q:0, date:r.date, price:r.price, lq:r.qty}); b.n++; b.q += r.qty; }
       const list = Object.values(g).sort((a, b) => b.date.localeCompare(a.date));
-      box = h('div', {class:'panel'}, list.map(b => h('button', {class:'row', 'aria-label':'客戶 ' + b.cust, onclick:() => opts.onPick ? pick(r2(conv(b.price))) : (b.pid ? openPartner(b.pid) : null)},
+      box = h('div', {class:'panel'}, list.map(b => h('div', {class:'row', role:'button', tabindex:'0', 'aria-label':'客戶 ' + b.cust, onclick:() => openCustProductTx(pid, b.pid, b.cust, subOpts)},
         h('span', {style:'min-width:0'}, h('b', {text:(b.pid && b.pid === me ? '★ ' : '') + b.cust}), h('br'), h('small', {text:'上次 ' + b.date + '　買過 ' + b.n + ' 次，共 ' + num(b.q) + ' ' + (p.unit || '')})),
-        h('span', {class:'right'}, h('b', {text:money(r2(b.price))}), h('br'), h('small', {text:'上次單價'})))));
+        h('span', {class:'right'}, h('b', {text:money(r2(b.price))}), h('br'), h('small', {text:'上次單價'})),
+        applyBtn(r2(conv(b.price)), b.cust))));
     }
     const chips = h('div', {class:'chips', style:'padding-top:0'}, [['time', '依時間'], ['cust', '依客戶']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':U.mode === k, onclick:() => { U.mode = k; redraw(); }}, t)));
     const body = h('div', null,
@@ -18137,8 +18141,25 @@ function openProductInfo(pid, opts){
       all.length ? h('div', {class:'panel pad', style:'margin-bottom:8px', 'aria-label':'銷售歷史摘要'}, kv('成交筆數', all.length + ' 筆，共 ' + num(tq) + ' ' + (p.unit || '')), kv('最近成交價', money(r2(all[0].price)) + '　' + all[0].cust + '　' + all[0].date),
         kv('平均單價', money(r2(ta / (tq || 1)))), kv('最低／最高', money(r2(Math.min(...all.map(r => r.price)))) + ' ／ ' + money(r2(Math.max(...all.map(r => r.price))))),
         mine ? kv('★ 這位客戶上次', money(r2(mine.price)) + '　' + mine.date + '　' + num(mine.qty) + ' ' + (p.unit || '')) : (me ? kv('★ 這位客戶', '沒買過這個商品') : null)) : null,
-      opts.onPick && all.length ? h('p', {class:'hint', text:'點下面任一筆，就會把那個單價套用到這一行。單價為未稅價，含稅價的單據會自動換算。'}) : null,
+      all.length ? h('p', {class:'hint', text:opts.onPick ? '點一筆看這位客戶買這個商品的所有交易；按右邊「套用」把那個單價套到這一行。單價為未稅價，含稅價的單據會自動換算。' : '點一筆看這位客戶買這個商品的所有交易。'}) : null,
       chips, box);
+    return {body};
+  });
+}
+function openCustProductTx(pid, cpid, cname, opts){
+  opts = opts || {};
+  const conv = opts.conv || (x => x);
+  liveSheet({title:(cname || '散客') + ' 的交易'}, ['products', 'orders'], sh => {
+    const p = S.products[pid]; if (!p) return false;
+    const rows = productSales(pid).filter(r => (r.pid || '') === (cpid || ''));
+    const tq = rows.reduce((a, r) => a + r.qty, 0), ta = rows.reduce((a, r) => a + r.qty * r.price, 0);
+    const body = h('div', null,
+      h('div', {class:'panel pad', style:'margin-bottom:12px'}, h('div', {class:'lg', text:p.name}), h('small', {text:p.sku + '　單位 ' + (p.unit || '')})),
+      rows.length ? h('div', {class:'panel pad', style:'margin-bottom:12px', 'aria-label':'客戶交易摘要'}, kv('交易筆數', rows.length + ' 筆，共 ' + num(tq) + ' ' + (p.unit || '')), kv('最近成交價', money(r2(rows[0].price)) + '　' + rows[0].date), kv('平均單價', money(r2(ta / (tq || 1)))), kv('最低／最高', money(r2(Math.min(...rows.map(r => r.price)))) + ' ／ ' + money(r2(Math.max(...rows.map(r => r.price)))))) : null,
+      rows.length ? h('div', {class:'panel'}, rows.map(r => h('div', {class:'row', role:'button', tabindex:'0', 'aria-label':'客戶交易 ' + r.no, onclick:() => openOrderDetail(r.id)},
+        h('span', {style:'min-width:0'}, h('b', {text:r.date}), h('br'), h('small', {text:r.no})),
+        h('span', {class:'right'}, h('b', {text:money(r2(r.price))}), h('br'), h('small', {text:num(r.qty) + ' ' + (p.unit || '') + '　小計 ' + money(r2(r.qty * r.price))})),
+        opts.onPick ? h('button', {class:'btn sm', style:'margin-left:8px;flex:none', 'aria-label':'套用單價 ' + r.no, onclick:e => { e.stopPropagation(); opts.onPick(r2(conv(r.price))); toast('已套用單價 ' + money(r2(conv(r.price)))); sh.forceClose(); if (opts.after) opts.after(); }}, '套用') : null))) : h('div', {class:'panel empty', text:'沒有交易紀錄'}));
     return {body};
   });
 }
