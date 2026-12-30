@@ -2982,7 +2982,7 @@ function openOrderDetail(id, opt){
         o.type === 'sale' && (o.shipAddress || o.shipSpecial || o.shipContact || o.shipPhone || o.shipMethod) ? kv('送貨', [o.shipMethod, o.shipSpecial || o.shipAddress].filter(Boolean).join('　')) : null, o.type === 'sale' && o.shipSpecial ? kv('指送特別地址', o.shipSpecial + (o.shipOnly ? '（只能送這裡，不送原本的送貨地址' + (o.shipAddress ? '：' + o.shipAddress : '') + '）' : (o.shipAddress ? '（取代原本的 ' + o.shipAddress + '）' : ''))) : null, o.type === 'sale' && o.shipSpot ? kv('指送特別地點', o.shipSpot) : null, o.type === 'sale' && o.collect ? kv('順收貨款', '是（列印會蓋「順收貨款」郵戳）') : null, o.type === 'sale' && o.urgent ? kv('早一點', '是（列印會蓋「早一點」郵戳）') : null, o.type === 'sale' && o.store ? kv('叫貨店面', o.store) : null, o.type === 'sale' && o.driver ? kv('送貨員', o.driver) : null, o.type === 'sale' ? kv('預計送貨日', deliveryOf(o)) : null, o.type === 'sale' && o.truckPlate ? kv('派車', o.truckPlate + '　' + truckSlotTxt(o) + (o.truckSeq ? '　第 ' + o.truckSeq + ' 站' : '') + (o.truckMerged ? '（中午不回公司）' : '') + (o.driver ? '　駕駛 ' + o.driver : '')) : null, (() => { const tr = o.type === 'sale' ? tripOfOrder(o.id) : null; return tr ? kv('出車', tr.date + ' ' + SLOTS[tr.slot] + '　' + vehLabel(S.vehicles[tr.vehicleId]) + (tr.driver ? '（' + tr.driver + '）' : '') + (tr.outTime ? '　' + tr.outTime + '→' + (tr.backTime || '--:--') : '')) : null; })(),
         o.type === 'sale' && (o.shipContact || o.shipPhone) ? kv('送貨聯絡', [o.shipContact, o.shipPhone].filter(Boolean).join('　')) : null,
         o.note ? kv('備註', o.note) : null),
-      o.type === 'tax' ? mtaxPanel(o) : h('div', {class:'panel', style:'margin-bottom:14px'}, (o.lines || []).map(l => h('div', {class:'mv', style:'grid-template-columns:1fr auto'},
+      o.type === 'tax' ? mtaxPanel(o) : h('div', {class:'panel', style:'margin-bottom:14px'}, (o.lines || []).map(l => h('div', Object.assign({class:'mv', style:'grid-template-columns:1fr auto'}, (o.type === 'sale' || o.type === 'sale_return') && !hideBuy && l.pid && S.products[l.pid] ? {role:'button', tabindex:'0', 'aria-label':'查看過去交易價格 ' + l.name, style:'grid-template-columns:1fr auto;cursor:pointer', onclick:() => openProductInfo(l.pid, {partnerId:o.partnerId})} : {}),
         h('span', null, h('b', {text:l.name}), h('br'), descBlock(l), h('small', {text:l.sku + (T.money ? '　' + num(l.qty) + (hideBuy ? '' : ' × ' + money(l.price) + (discNote(l) ? '　' + discNote(l) : '')) : '') + (o.type === 'sale' && (o.lines || []).some(x => x.co) ? (l.co ? '　訂單 ' + (l.coNo || (S.corders[l.co] || {}).no || '') : (l.gift ? '' : '　另加（不在訂單裡）')) : '')})),
         h('b', {text:o.type === 'transfer' ? num(l.qty) + ' ' + (l.unit || '') : ((o.type === 'assembly' || o.type === 'disassembly') ? (l.sgn < 0 ? '−' : '+') + num(l.qty) + ' ' + (l.unit || '') : o.type === 'adjust' ? (l.qty > 0 ? '+' : '') + num(l.qty) + ' ' + (l.unit || '') : (hideBuy ? num(l.qty) + ' ' + (l.unit || '') : money(amtOf(l.qty, l.price))))})))),
       photoSection(o),
@@ -17760,7 +17760,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hj';
+const APP_VERSION = '2026.10.11-hk';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
