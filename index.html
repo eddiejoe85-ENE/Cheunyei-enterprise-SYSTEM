@@ -1894,20 +1894,33 @@ function pHome(){
   if (!ps.length) more.append(h('div', {class:'sec'}, hero));   /* -gc：有商品時，庫存狀況改放在上面的「庫存狀態」圖 */
 
   const need = psR.filter(p => lvF(p) !== 'ok' && (sfF(p) > 0 || S.d.usedP.has(p.id)))
-    .sort((a, b) => (stF(a) / (sfF(a) || 1)) - (stF(b) / (sfF(b) || 1))).slice(0, 6);
+    .sort((a, b) => (stF(a) / (sfF(a) || 1)) - (stF(b) / (sfF(b) || 1)));   /* -hf：全部算出來，畫面預設只列最缺的 6 項，可展開 */
   if (need.length){
+    /* -hf：「採購」打開採購單（不是進貨單）；每項可勾選，勾選的品項一起放進同一張採購單 */
+    const canPo = can('purchase') && fxOn('porder');
+    const sel = S.ui.needSel = S.ui.needSel || new Set(); for (const id of [...sel]) if (!need.some(p => p.id === id)) sel.delete(id);
+    const qtyOf = p => Math.max(r3(sfF(p) * 2 - stF(p)), 1), whOpt = () => (rw && multiWh() ? {wh:rw.id} : {});
+    const supOf = ps => { const u = [...new Set(ps.map(p => supplierOf(p)).filter(Boolean))]; return u.length === 1 ? u[0] : ''; };
+    const openPo = ps => { const sup = supOf(ps); openDocEditor('po', {items:ps.map(p => ({pid:p.id, qty:qtyOf(p)})), partnerId:sup, ...whOpt()}); };
+    const multiBtn = h('button', {class:'btn sm', 'aria-label':'一起採購選取的項目', onclick:() => { const ps = need.filter(p => sel.has(p.id)); if (ps.length) openPo(ps); }});
+    const allBtn = h('button', {class:'btn ghost sm', 'aria-label':'全選需要採購的項目', onclick:() => { const vis = S.ui.needAll ? need : need.slice(0, 6); if (vis.every(p => sel.has(p.id))) sel.clear(); else vis.forEach(p => sel.add(p.id)); boxes.forEach(([p, cb]) => { cb.checked = sel.has(p.id); }); upd(); }});   /* 全選＝畫面上列出的全部（含展開的） */
+    const boxes = [];
+    const upd = () => { const n = need.filter(p => sel.has(p.id)).length; multiBtn.textContent = '一起採購（' + n + ' 項）'; multiBtn.hidden = !n; allBtn.textContent = n && n >= Math.min(need.length, S.ui.needAll ? need.length : 6) ? '取消全選' : '全選'; };
     more.append(h('section', {class:'sec'},
-      h('div', {class:'sec-h'}, h('h2', {text:'需要採購'})),
-      h('div', {class:'panel'}, need.map(p => {
+      h('div', {class:'sec-h'}, h('h2', {text:'需要採購'}), canPo ? h('span', {style:'display:flex;gap:6px;align-items:center'}, multiBtn, allBtn) : null),
+      h('div', {class:'panel'}, (S.ui.needAll ? need : need.slice(0, 6)).map(p => {
         const s = stF(p);
+        const cb = canPo ? h('input', {type:'checkbox', checked:sel.has(p.id), 'aria-label':'勾選採購 ' + p.name, style:'width:22px;height:22px;flex:none', onchange:e => { if (e.target.checked) sel.add(p.id); else sel.delete(p.id); upd(); }}) : null;
+        if (cb) boxes.push([p, cb]);
         return h('div', {class:'row'},
           h('button', {style:'min-width:0', onclick:() => openProduct(p.id)}, h('b', {text:p.name}), h('br'),
             h('small', {text:'庫存 ' + num(s) + (sfF(p) > 0 ? '，安全庫存 ' + num(sfF(p)) : '') + ' ' + (p.unit || '')}),
             p.vendorOut ? [h('br'), h('span', {class:'mtag', 'aria-label':'廠商缺貨 ' + p.name, style:'margin:3px 0 0;background:#fff1dc;color:#a15c00', text:'廠商缺貨' + (p.vendorOutAt ? '（' + new Date(p.vendorOutAt).toLocaleDateString('zh-TW', {month:'numeric', day:'numeric'}) + ' 起）' : '')})] : null),
-          h('div', {style:'display:flex;gap:6px;align-items:center'}, can('purchase') ? h('button', {class:'btn ghost sm', 'aria-label':(p.vendorOut ? '取消廠商缺貨 ' : '標記廠商缺貨 ') + p.name, onclick:async () => { const on = !p.vendorOut; if (await run(() => S.db.doc('products/' + p.id).update(on ? {vendorOut:true, vendorOutAt:Date.now(), vendorOutBy:S.meId || ''} : {vendorOut:false, vendorOutAt:0}))) toast(on ? '已標記廠商缺貨' : '已取消廠商缺貨'); }}, p.vendorOut ? '廠商有貨了' : '廠商缺貨') : null,
-            can('purchase') && fxOn('purchase') ? h('button', {class:'btn sm', 'aria-label':'採購 ' + p.name, onclick:() => openOrder('purchase', {pid:p.id, qty:Math.max(r3(sfF(p) * 2 - s), 1)})}, '採購') : null),
+          h('div', {style:'display:flex;gap:6px;align-items:center'}, cb, can('purchase') ? h('button', {class:'btn ghost sm', 'aria-label':(p.vendorOut ? '取消廠商缺貨 ' : '標記廠商缺貨 ') + p.name, onclick:async () => { const on = !p.vendorOut; if (await run(() => S.db.doc('products/' + p.id).update(on ? {vendorOut:true, vendorOutAt:Date.now(), vendorOutBy:S.meId || ''} : {vendorOut:false, vendorOutAt:0}))) toast(on ? '已標記廠商缺貨' : '已取消廠商缺貨'); }}, p.vendorOut ? '廠商有貨了' : '廠商缺貨') : null,
+            canPo ? h('button', {class:'btn sm', 'aria-label':'採購 ' + p.name, onclick:() => openPo([p])}, '採購') : null),
           gauge(p));
-      }))));
+      }), need.length > 6 ? h('button', {class:'btn ghost sm', style:'margin:8px auto;display:block', 'aria-label':S.ui.needAll ? '收合需要採購' : '展開更多需要採購', onclick:() => { S.ui.needAll = !S.ui.needAll; draw(); }}, S.ui.needAll ? '收合' : '展開更多（共 ' + need.length + ' 項）') : null)));
+    upd();
   }
 
   const dueNotes = Object.values(S.notes).filter(n => NOTE_OPEN.has(n.status) && daysBetween(today(), n.dueDate) <= 7).sort((a, b) => a.dueDate.localeCompare(b.dueDate)).slice(0, 5);
@@ -5214,6 +5227,7 @@ function openDocEditor(kind, pre){
   sh.footEl.append(totEl, saveBtn);
   fillCar(); paintLines(); paintArr(); paintShipD(); paintTaxD(); sig0 = sig();
   if (pre.pid) addLine(pre.pid, pre.qty);
+  for (const it of pre.items || []) if (S.products[it.pid]) addLine(it.pid, it.qty);   /* -hf：一次帶入好幾個品項（首頁「需要採購」勾選後一起採購） */
 }
 
 /* ---- 明細 / 拋轉 ---- */
@@ -17690,7 +17704,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-he';
+const APP_VERSION = '2026.10.11-hg';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
