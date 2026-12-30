@@ -1575,7 +1575,8 @@ function homeDispatch(){
    另列「還沒排車」與「自取／貨運」。只讀、不顯示金額。資料跟著系統即時更新，另外每 30 秒重畫一次，跨午夜自動換日。 */
 function boardModel(day){
   const names = [...new Set(Object.values(S.trips || {}).filter(t => t.date === day && (t.stops || []).length).map(t => tripDriver(t) || ''))];
-  const drivers = names.map(name => { const runs = driverRuns(day, name); return {name, runs, info:runInfo(runs)}; }).filter(d => d.runs.length)
+  const dead = o => !!o && (o.status === 'void' || o.status === 'cancelled');   /* -hd：作廢、已取消的單據不顯示在看板上 */
+  const drivers = names.map(name => { const runs = driverRuns(day, name).map(r => ({...r, stops:r.stops.filter(st => !dead(ordOf(st.orderId)))})).filter(r => r.stops.length); return {name, runs, info:runInfo(runs)}; }).filter(d => d.runs.length)
     .sort((a, b) => (a.name ? 0 : 1) - (b.name ? 0 : 1) || a.name.localeCompare(b.name, 'zh-TW'));
   const allRuns = drivers.flatMap(d => d.runs), docs = allRuns.flatMap(r => r.stops.map(st => ({st, o:ordOf(st.orderId)}))).filter(x => x.o);
   const runState = r => r.out && r.back ? 'done' : r.out ? 'run' : 'wait';
@@ -1583,7 +1584,7 @@ function boardModel(day){
   const self = Object.values(S.orders || {}).filter(o => o.type === 'sale' && o.status !== 'void' && deliveryOf(o) === day && !map[o.id] && noTruckMethod(shipMethodOf(o)));
   const done = docs.filter(x => x.st.doneTime).length, cnt = k => allRuns.filter(r => runState(r) === k).length;
   /* -gx：各貨車今天的材數（上午／下午／合計）與載貨率；同一台車不論哪位配送人員，合併計算 */
-  const vids = [...new Set(allRuns.map(r => r.vid))], vehs = vids.map(vid => S.vehicles[vid]).filter(Boolean).map(v => { const L = vehLoad(v, day), miss = [...getTrip(day, v.id, 'am').stops, ...getTrip(day, v.id, 'pm').stops].reduce((a, st) => a + (ordOf(st.orderId) ? stopVolInfo(ordOf(st.orderId)).miss : 0), 0); return {v, L, miss, who:[...new Set(allRuns.filter(r => r.vid === v.id).map(r => { const d = drivers.find(x => x.runs.includes(r)); return d ? (d.name || '（未指定）') : ''; }).filter(Boolean))]}; }).sort((a, b) => vehLabel(a.v).localeCompare(vehLabel(b.v), 'zh-TW'));
+  const vids = [...new Set(allRuns.map(r => r.vid))], vehs = vids.map(vid => S.vehicles[vid]).filter(Boolean).map(v => { const L = vehLoad(v, day), miss = [...getTrip(day, v.id, 'am').stops, ...getTrip(day, v.id, 'pm').stops].reduce((a, st) => { const o = ordOf(st.orderId); return a + (o && !dead(o) ? stopVolInfo(o).miss : 0); }, 0); return {v, L, miss, who:[...new Set(allRuns.filter(r => r.vid === v.id).map(r => { const d = drivers.find(x => x.runs.includes(r)); return d ? (d.name || '（未指定）') : ''; }).filter(Boolean))]}; }).sort((a, b) => vehLabel(a.v).localeCompare(vehLabel(b.v), 'zh-TW'));
   return {day, drivers, vehs, runState, un, self, docs:docs.length, done, items:runInfo(allRuns).items, runs:allRuns.length, runDone:cnt('done'), runRun:cnt('run'), runWait:cnt('wait'), pct:docs.length ? Math.round(done / docs.length * 100) : 0, mk:docs.filter(x => x.o.isMakeup).length};
 }
 function openShipBoard(){
@@ -8661,7 +8662,7 @@ const loadPct = (vol, cap) => cap > 0 ? Math.round(vol / cap * 1000) / 10 : null
 const pctColor = p => p === null ? 'var(--ink3)' : p > 100 ? 'var(--zero)' : p >= 80 ? 'var(--low)' : 'var(--ok)';
 const pctTxt = p => p === null ? '—' : (Math.round(p * 10) / 10) + '%';
 const truckSlotTxt = o => o.truckSlot === 'day' ? '全天' : o.truckSlot === 'am' ? '上午' : o.truckSlot === 'pm' ? '下午' : '';
-const volOfTrip = t => r3((t.stops || []).reduce((a, st) => a + (ordOf(st.orderId) ? orderVolume(ordOf(st.orderId)) : 0), 0));
+const volOfTrip = t => r3((t.stops || []).reduce((a, st) => { const o = ordOf(st.orderId); return a + (o && o.status !== 'void' && o.status !== 'cancelled' ? orderVolume(o) : 0); }, 0));
 function vehLoad(v, day){
   const va = volOfTrip(getTrip(day, v.id, 'am')), vb = volOfTrip(getTrip(day, v.id, 'pm')), cap = bedCap(v), merged = mergeEff(day, v.id) === 'merged', peak = merged ? r2(va + vb) : Math.max(va, vb);
   return {cap, va, vb, total:r2(va + vb), merged, peak, pct:loadPct(peak, cap), pa:loadPct(va, cap), pb:loadPct(vb, cap), pt:loadPct(va + vb, cap)};
@@ -17687,7 +17688,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hc';
+const APP_VERSION = '2026.10.11-hd';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
