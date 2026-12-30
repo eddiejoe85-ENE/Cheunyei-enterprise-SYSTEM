@@ -571,6 +571,7 @@ html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="lap
 .bd-h .bd-clock{margin-left:auto;font-size:2.1em;font-weight:700;font-variant-numeric:tabular-nums}
 .bd-h button{background:#16233A;color:#E8EEF6;border:1px solid #2A3A55;border-radius:.6em;padding:.45em .9em;font-size:.9em;cursor:pointer}
 .bd-h button:hover{background:#1E2F4D}
+.info-name{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
 .bd-h button.bd-dsel.on{background:#2563EB;border-color:#3B82F6;color:#fff;font-weight:700}
 .bd-tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:.8em;padding:.9em 1.4em 0;flex:none}
 .bd-t{background:#111B2B;border:1px solid #1E2A3B;border-radius:.9em;padding:.55em .9em;display:flex;flex-direction:column;gap:.05em}
@@ -2708,7 +2709,7 @@ function openOrder(type, pre){
       }
       rule.textContent = !isAdj && ln.rule ? ruleTxt(ln.rule) : (ln.manual && !isAdj ? (ln.orig ? '原單價（可修改）' : '手動輸入單價') : '');
       return h('div', {class:'ln'},
-        h('div', {class:'ln-h'}, h('div', null, h('b', {text:p.name}), h('small', {text:p.sku + '　' + (p.unit || '')}), ln.co ? h('div', null, h('span', {class:'mtag', style:'margin:3px 0 0', text:'訂單 ' + (ln.coNo || '')})) : (type === 'sale' && st.lines.some(x => x.co) ? h('div', null, h('span', {class:'mtag', style:'margin:3px 0 0;background:var(--soft);color:var(--ink2)', text:'另加（不在訂單裡）'})) : null)),
+        h('div', {class:'ln-h'}, h('div', null, type === 'sale' ? infoName(p) : h('b', {text:p.name}), h('small', {text:p.sku + '　' + (p.unit || '')}), ln.co ? h('div', null, h('span', {class:'mtag', style:'margin:3px 0 0', text:'訂單 ' + (ln.coNo || '')})) : (type === 'sale' && st.lines.some(x => x.co) ? h('div', null, h('span', {class:'mtag', style:'margin:3px 0 0;background:var(--soft);color:var(--ink2)', text:'另加（不在訂單裡）'})) : null)),
           h('span', {style:'display:flex;gap:6px;align-items:center'}, type === 'sale' ? infoBtn(ln.pid, {partnerId:st.partnerId, conv:ex => r2(conv(ex)), onPick:pr => { ln.price = pr; ln.manual = true; ln.rule = null; ln.disc = discPct(ln.list, pr); ref.priceIn.value = pr; if (ref.discIn) ref.discIn.value = zheIn(ln); rule.textContent = '手動輸入單價'; calc(); }}) : null, h('button', {class:'ic sm', 'aria-label':'移除此項', onclick:() => { const gone = st.lines.splice(i, 1)[0]; if (gone) famRefresh(gone); paintLines(); }}, icon('x')))),
         showDisc ? [h('div', {class:'ln-g'}, h('div', null, h('label', {text:'數量'}), qtyIn), h('div', null, h('label', {text:'定價'}), listIn), h('div', null, h('label', {text:'折數（0.9＝9折）'}), discIn)),
           h('div', {class:'ln-g', style:'margin-top:6px'}, h('div', null, h('label', {text:'單價（定價 × 折數）'}), priceIn), h('div', {class:'ln-s'}, h('small', {text:'小計'}), sub))]
@@ -3097,6 +3098,7 @@ function openPartner(id){
       h('div', {class:'sec-h'}, h('h2', {text:'往來單據'})),
       orders.length ? h('div', {class:'panel'}, orders.slice(0, 30).map(orderRow)) : h('div', {class:'panel empty', text:'尚無往來單據'}));
     const foot = [h('button', {class:'btn ghost', onclick:() => openStatement(id)}, '對帳單')];
+    if (isCust && (can('sale') || can('pay') || S.isAdmin)) foot.push(h('button', {class:'btn ghost', 'aria-label':'客戶交易紀錄', onclick:() => openCustTx(id)}, '交易紀錄'));
     if (can('partner')) foot.push(h('button', {class:'btn ghost', onclick:() => openPartnerForm(id)}, '編輯'));
     if (can(isCust ? 'sale' : 'purchase') && fxOn(isCust ? 'sale' : 'purchase')) foot.push(h('button', {class:'btn grow', onclick:() => openOrder(isCust ? 'sale' : 'purchase', {partnerId:id})}, isCust ? '銷貨' : '進貨'));
     return {body, foot};
@@ -5108,7 +5110,7 @@ function openDocEditor(kind, pre){
         ref.listIn = listIn; ref.discIn = discIn;
       }
       return h('div', {class:'ln'},
-        h('div', {class:'ln-h'}, h('div', null, h('b', {text:p.name}), h('small', {text:kind === 'po' ? (p.unit || '') + (cartonOf(p) ? '（每箱 ' + num(cartonOf(p)) + '）' : '') : p.sku + '　' + (p.unit || '')})),
+        h('div', {class:'ln-h'}, h('div', null, kind === 'co' && S.products[ln.pid] ? infoName(p) : h('b', {text:p.name}), h('small', {text:kind === 'po' ? (p.unit || '') + (cartonOf(p) ? '（每箱 ' + num(cartonOf(p)) + '）' : '') : p.sku + '　' + (p.unit || '')})),
           h('span', {style:'display:flex;gap:6px;align-items:center'}, kind === 'co' && S.products[ln.pid] ? infoBtn(ln.pid, {partnerId:st.partnerId, onPick:pr => { ln.price = pr; ln.manual = true; ln.disc = discPct(ln.list, pr); ref.priceIn.value = pr; if (ref.discIn) ref.discIn.value = zheIn(ln); calc(); }}) : null, h('button', {class:'ic sm', 'aria-label':'移除此項', disabled:gotOf(ln.pid) > 0.0004, title:gotOf(ln.pid) > 0.0004 ? '已' + D.act + '，不能移除' : '', onclick:() => { const gone = st.lines.splice(i, 1)[0]; if (gone) famRefreshD(gone); paintLines(); }}, icon('x')))),
         (() => { const qtyDiv = h('div', null, h('label', {text:'數量'}), h('input', {class:'in', type:'text', inputmode:'decimal', value:ln.qty, 'aria-label':'數量', onfocus:sel, oninput:e => { ln.qty = e.target.value; if (!ln.manual){ ln.price = docAuto(p, ln.qty).price; ln.disc = discPct(ln.list, ln.price); ref.priceIn.value = ln.price; if (discIn) discIn.value = zheIn(ln); } famRefreshD(ln); calc(); }}));
           return showDisc ? [h('div', {class:'ln-g'}, qtyDiv, h('div', null, h('label', {text:'定價'}), listIn), h('div', null, h('label', {text:'折數（0.9＝9折）'}), discIn)), h('div', {class:'ln-g', style:'margin-top:6px'}, h('div', null, h('label', {text:'單價（定價 × 折數）'}), ref.priceIn), h('div', {class:'ln-s'}, h('small', {text:'小計'}), sub))]
@@ -12096,6 +12098,60 @@ function openReturnList(){
   });
 }
 
+/* ================= -hh：客戶交易紀錄：選一位客戶＋期間，列銷貨單與銷貨退回（可展開商品明細），可匯出 =================
+   銷貨為正、銷貨退回為負；金額用單據合計（含稅）；作廢的不列。 */
+function custTxData(U){
+  const rows = [];
+  if (U.cust) for (const o of Object.values(S.orders || {})){
+    if (o.partnerId !== U.cust || o.status === 'void' || (o.type !== 'sale' && o.type !== 'sale_return')) continue;
+    if (!inRange(String(o.date || ''), U)) continue;
+    const sg = o.type === 'sale' ? 1 : -1;
+    rows.push({o, sg, amt:r2(sg * (Number(o.total) || 0)), due:o.type === 'sale' ? dueOf(o) : 0, lines:(o.lines || []).map(l => ({sku:l.sku || (S.products[l.pid] || {}).sku || '', name:l.name || (S.products[l.pid] || {}).name || '', unit:l.unit || '', qty:Number(l.qty) || 0, price:Number(l.price) || 0, amt:r2(sg * amtOf(l.qty, l.price))}))});
+  }
+  rows.sort((a, b) => String(b.o.date).localeCompare(String(a.o.date)) || String(b.o.no).localeCompare(String(a.o.no)));
+  const sal = rows.filter(x => x.sg > 0), ret = rows.filter(x => x.sg < 0), sum = l => r2(l.reduce((a, x) => a + x.amt, 0));
+  return {rows, sales:{n:sal.length, amt:sum(sal)}, rets:{n:ret.length, amt:sum(ret)}, net:sum(rows), due:r2(sal.reduce((a, x) => a + x.due, 0))};
+}
+function dsCustTx(U){
+  const q = custTxData(U), pt = S.partners[U.cust] || {}, nm = pt.name || pt.shortName || '', rng = (U.from || '不限') + ' ~ ' + (U.to || '不限');
+  const cols = [XC('日期', 'text', 12), XC('單號', 'text', 18), XC('類型', 'text', 10), XC('料號', 'text', 14), XC('品名', 'text', 28), XC('數量', 'qty', 9), XC('單位', 'text', 7), XC('單價', 'money', 10), XC('品項金額', 'money', 12), XC('單據金額', 'money', 12)];
+  const rows = [];
+  for (const x of q.rows){
+    const t = x.sg > 0 ? '銷貨' : '銷貨退回';
+    if (U.items && x.lines.length) x.lines.forEach((l, i) => rows.push([x.o.date, x.o.no, t, l.sku, l.name, x.sg * l.qty, l.unit, l.price, l.amt, i === 0 ? x.amt : null]));
+    else rows.push([x.o.date, x.o.no, t, '', '', null, '', null, null, x.amt]);
+  }
+  return {title:'客戶交易紀錄', sub:nm + '　' + rng + '　銷貨 ' + q.sales.n + ' 張、退回 ' + q.rets.n + ' 張　' + today(), filename:'客戶交易紀錄_' + nm, landscape:true, sections:[{name:'客戶交易紀錄', cols, rows, foot:['合計', '', '', '', '', null, '', null, null, q.net]}]};
+}
+function openCustTx(pid){
+  if (!can('sale') && !can('pay') && !S.isAdmin) return toast('你的角色沒有這項操作的權限');
+  const U = {cust:pid || '', from:'', to:'', items:true, q:''};
+  if (!U.from){ const [a, b] = rangeOf('year'); U.from = a; U.to = b; }
+  liveSheet({wide:{key:'custtx', on:true}, title:'客戶交易紀錄'}, ['orders', 'partners', 'products'], sh => {
+    const redraw = () => render('orders');
+    const qn = U.q.trim().toLowerCase();
+    const custs = Object.values(S.partners).filter(p => p.type === 'customer' && (p.id === U.cust || !qn || [p.name, p.shortName, p.code, p.phone].some(v => String(v || '').toLowerCase().includes(qn)))).sort(cmpName);
+    const custSel = h('select', {class:'in', 'aria-label':'客戶', onchange:e => { U.cust = e.target.value; redraw(); }}, h('option', {value:'', text:'請選擇客戶'}), ...custs.map(p => h('option', {value:p.id, text:(p.name || p.shortName) + (p.code ? '（' + p.code + '）' : '')})));
+    custSel.value = U.cust;
+    const srch = h('input', {class:'in', type:'search', placeholder:'搜尋客戶名稱、簡稱、編號、電話', 'aria-label':'搜尋客戶', value:U.q, oninput:e => { U.q = e.target.value; const pos = e.target.selectionStart; redraw(); const n = sh.bodyEl.querySelector('[aria-label="搜尋客戶"]'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } }});
+    const q = custTxData(U), row = (k, v) => h('div', {class:'row'}, h('span', {text:k}), h('b', {text:v}));
+    const card = x => { const o = x.o;
+      return h('button', {class:'row', style:'align-items:flex-start', 'aria-label':'交易 ' + o.no, onclick:() => openOrderDetail(o.id)},
+        h('span', {style:'min-width:0;text-align:left'}, h('b', {text:o.date + '　' + o.no}), h('br'), h('small', {text:(x.sg > 0 ? '銷貨' : '銷貨退回') + (x.sg > 0 && x.due > 0.004 ? '　未收 ' + money(x.due) : '')}),
+          U.items ? x.lines.map(l => [h('br'), h('small', {text:l.name + '　' + num(l.qty) + ' ' + l.unit + ' × ' + money(l.price) + ' ＝ ' + money(l.amt)})]) : null),
+        h('span', {class:'right'}, h('b', {class:x.sg < 0 ? 'overdue' : '', text:money(x.amt)}))); };
+    const body = h('div', null,
+      h('p', {class:'note', style:'margin-top:0', text:'選一位客戶和期間，列出這位客戶的銷貨單與銷貨退回（退回是負數）。點一筆打開單據；可以匯出。'}),
+      fld('搜尋客戶', srch), fld('客戶', custSel), dateRangeBar(U, redraw),
+      h('label', {class:'check', style:'margin:6px 0 10px'}, h('input', {type:'checkbox', checked:U.items, 'aria-label':'顯示商品明細', onchange:e => { U.items = e.target.checked; redraw(); }}), '顯示每張單的商品明細'),
+      !U.cust ? h('div', {class:'panel empty', text:'請先選擇客戶'}) : [
+        h('div', {class:'panel ledger', 'aria-label':'交易紀錄合計'}, row('銷貨', q.sales.n + ' 張　' + money(q.sales.amt)), row('銷貨退回', q.rets.n + ' 張　' + money(q.rets.amt)), row('淨額（銷貨扣退回）', money(q.net)), q.due > 0.004 ? row('其中未收', money(q.due)) : null),
+        q.rows.length ? h('div', {class:'panel', style:'margin-top:12px'}, q.rows.map(card)) : h('div', {class:'panel empty', style:'margin-top:12px', text:'這段期間沒有交易'})]);
+    return {body, foot:canExport() && U.cust ? [h('button', {class:'btn grow', 'aria-label':'匯出交易紀錄', onclick:() => openExport(dsCustTx(U))}, icon('down'), '匯出（PDF／Excel）')] : [], title:'客戶交易紀錄'};
+  });
+}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {custTxForTest:{custTxData:U => custTxData(U), dsCustTx:U => dsCustTx(U), openCustTx:p => openCustTx(p)}}); } catch (_) {}
+
 /* ================= 架位、商品照片、揀貨輔助（含語音提示） ================= */
 /* 一個商品可以放在好幾個架位：
      shelf（主倉庫）、shelves[倉庫代號]（其他倉庫）是「主要架位」：揀貨、循環盤點用它排順序；
@@ -17435,7 +17491,7 @@ function openQuoteForm(ex){
   const calc = () => { let sum = 0; for (const r of refs){ const a = amtOf(r.ln.qty, r.ln.price); sum += a; r.sub.textContent = money(a); paintTierQ(r); } const pt = partner() || {}; const ts = taxSplit(mInt(sum), S.set.taxMode === 'none' ? 'exempt' : (pt.taxType || 'taxable'), pt.taxMode === 'incl' ? 'incl' : 'excl'); totEl.textContent = '合計 ' + money(ts.total); };
   const paintLines = () => { refs.length = 0; setKids(linesBox, st.lines.map((ln, i) => { const p = S.products[ln.pid], sub = h('b'), qtier = h('div', {class:'soon', style:'font-size:13px;margin-top:2px', 'aria-label':'數量優惠提示'}); const ref = {ln, p, sub, qtier, pin:null}; refs.push(ref);
     ref.pin = h('input', {class:'in', type:'text', inputmode:'decimal', value:ln.price, 'aria-label':'單價', onfocus:e => e.target.select(), oninput:e => { ln.price = e.target.value; ln.manual = true; calc(); }});
-    return h('div', {class:'ln'}, h('div', {class:'ln-h'}, h('div', null, h('b', {text:p.name}), h('small', {text:p.sku + '　' + (p.unit || '')})), h('span', {style:'display:flex;gap:6px;align-items:center'}, infoBtn(ln.pid, {partnerId:st.partnerId, conv:ex1 => r2(convQ(ex1)), onPick:pr => { ln.price = String(pr); ln.manual = true; ln.src = ''; ref.pin.value = pr; calc(); }}), h('button', {class:'ic sm', 'aria-label':'移除此項', onclick:() => { const gone = st.lines.splice(i, 1)[0]; if (gone) famRefreshQ(gone); paintLines(); }}, icon('x')))),
+    return h('div', {class:'ln'}, h('div', {class:'ln-h'}, h('div', null, infoName(p), h('small', {text:p.sku + '　' + (p.unit || '')})), h('span', {style:'display:flex;gap:6px;align-items:center'}, infoBtn(ln.pid, {partnerId:st.partnerId, conv:ex1 => r2(convQ(ex1)), onPick:pr => { ln.price = String(pr); ln.manual = true; ln.src = ''; ref.pin.value = pr; calc(); }}), h('button', {class:'ic sm', 'aria-label':'移除此項', onclick:() => { const gone = st.lines.splice(i, 1)[0]; if (gone) famRefreshQ(gone); paintLines(); }}, icon('x')))),
       h('div', {class:'ln-g'}, h('div', null, h('label', {text:'數量'}), h('input', {class:'in', type:'text', inputmode:'decimal', value:ln.qty, 'aria-label':'數量', 'data-enter':'search', onfocus:e => e.target.select(), oninput:e => { ln.qty = e.target.value; if (!ln.manual){ autoP(ln); ref.pin.value = ln.price; } setSrcQ(ref); famRefreshQ(ln); calc(); }})), h('div', null, h('label', {text:'單價'}), ref.pin), h('div', {class:'ln-s'}, h('small', {text:'小計'}), sub)), (ref.srcEl = h('small', {class:'hint', text:ln.src || '', style:ln.src ? '' : 'display:none'})), qtier); })); calc(); histQ.paint(); };
   const addLineQ = (pid, q) => { const ex1 = st.lines.find(l => l.pid === pid); let ln; if (ex1){ ex1.qty = String(r3(toNum(ex1.qty) + q)); autoP(ex1); ln = ex1; } else { ln = {pid, qty:String(q), price:'0', manual:false}; autoP(ln); st.lines.push(ln); } famRefreshQ(ln); paintLines(); };
   const addLine = p => addLineQ(p.id, 1);
@@ -17704,7 +17760,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hg';
+const APP_VERSION = '2026.10.11-hi';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
@@ -17908,7 +17964,7 @@ function menuGroups(){
     ['進銷', [M('單據查詢', tabAllowed('ord'), goTab('ord'), '所有銷貨、進貨、退貨單據的清單，搜尋、覆核、列印'), M('LINE 訂單審核', can('sale') || S.isAdmin, openLineOrders, '客人用 LINE 傳來的訂單，管理者審核通過才建立客戶訂單，並通知客人'), M('銷貨作業', can('sale'), () => openOrder('sale')), M('銷貨退回作業', can('sale'), () => openOrder('sale_return')), M('進貨作業', can('purchase'), () => openOrder('purchase'), '含回頭車才數與運費'), M('進貨退回作業', can('purchase'), () => openOrder('purchase_return')),
       M('庫存轉倉作業', can('stock'), () => openTransfer()), M('庫存盤點作業', can('stock'), openStocktakes), M('循環盤點', can('stock') || S.isAdmin, openCycleCount, '每天自動排出最值得盤的商品（依風險評分），依架位排好，掃碼盤點'), M('庫存調整作業', can('stock'), () => openOrder('adjust'))]],
     ['生產', [M('產品組裝作業', can('stock'), () => openBomOp('assembly'), '依 BOM 用組件組成成品'), M('產品拆解作業', can('stock'), () => openBomOp('disassembly'), '依 BOM 把成品拆回組件')]],
-    ['帳款', [M('現金票據簽收', can('pay') || S.isAdmin, openHandover, '外務收的現金和支票，內勤當面點清、核對票號後簽收，保管責任轉到內勤'), M('月結稅金', can('pay') || S.isAdmin, () => openMonthTax(), '月結客戶月底算營業稅；每位客戶可以設定發票開銷貨額的幾 %，產生稅金單據、套印發票'), M('應收帳款清單回傳表', see('report') || can('pay'), openArReturn, '依負責營業所和月份，列出客戶簡稱、前期未收、應收帳款、稅金，結尾合計前期未收＋應收帳款＋稅金（每個營業所一頁，可列印、匯出）'), M('應收帳款彙總表', see('report') || can('pay'), () => openArSummary(), '每位客戶一行：前期金額、訂金、本期銷貨、銷退、本期應收、本期已沖帳款、未沖帳款（A4 橫式，可匯出）'), M('應收帳款對帳單', see('report') || can('pay'), () => openArStatement(), '每位客戶一頁：每張單據的明細、貨物金額＋加扣款＋稅金、已沖／未沖，上面可以印開窗信封的收件人'), M('應收帳款報表', see('report') || can('pay'), openArReport, '選帳款月份，依類別篩選或指定客戶，列出每張銷貨單明細，以及每位客戶的應收、已收、稅金清單與總額（可列印、匯出）'), M('應收帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ar'})), M('應收沖帳作業', can('pay'), () => openSettle({type:'customer'}), '現金、轉帳、支票、折讓'), M('批次沖帳', can('pay'), openBatchSettle, '貼上匯款文字，自動配對客戶並沖帳'), M('退貨管理', can('sale') || can('stock'), openReturnMgmt, '退貨商品：排除故障後退還客戶，或直接退款'), M('揀貨輔助', can('stock') || can('sale'), () => openPicking(), '依送貨員帶出當天要送的銷貨單，看照片和架位揀貨，可語音提示'), M('掃描 QR Code', true, () => openScan(), '掃銷貨單右上角的 QR Code 開揀貨、掃商品條碼看商品資料、掃架位標籤看架位資料（手機自動開相機、電腦用掃碼槍）'), M('架位管理', canShelf(), () => openShelfMgmt(), '建立貨架位置（可批次產生，或從 Excel／CSV 匯入架位清單）、列印架位 QR Code 標籤，看每個架位放了哪些商品'), M('商品架位調整', canShelf(), () => openShelfAdjust(), '掃貨架上的架位 QR Code，再掃商品條碼，商品就放到這個架位；也可以先掃商品再掃新架位'), M('架位設定', S.isAdmin, openShelfEditor, '快速填寫每個商品的貨架位置'), M('調庫補貨作業', can('stock') || S.isAdmin, openReplenish, '營業所庫存低於安全庫存時，依規則自動算出從工廠調多少，一鍵建立調撥單'), M('倉庫庫存規則', S.isAdmin, openWhRules, '工廠、營業所各自設定安全庫存與最小進貨批量、進貨批量'), M('拆解作業設定', can('stock') || S.isAdmin, openDisPlans, '庫存不足時，先設定好要拆哪個成品、怎麼拆，揀貨人員照提示做'), M('缺件補送', can('sale') || can('stock') || S.isAdmin, openMissList, '送貨時缺的商品：登記、排進出車排程補送、送完標記完成（不影響庫存與帳款）'), M('送貨清單', can('sale') || can('print'), openDeliveryList, '依送貨員列出當天要送的銷貨單，可列印'), M('出貨即時看板', can('sale') || can('stock'), openShipBoard, '電腦全螢幕顯示今天的出貨狀況：已送達、配送中、待出車、還沒排車，與各貨車進度，自動更新'), M('出車作業', S.canWrite, openDriverRun, '外務人員用：選配送人員、出車前確認、抵達公司，系統自動記錄時間並告訴你今天送了多少'), M('出車排程', can('sale') || can('stock'), () => openDispatch(), '貨車上午、下午行程：出車與回來時間、連結銷貨單或客戶訂單'), M('出車績效', see('report'), openTripStats, '依送貨員、車號、日期統計趟數、時間、單數與金額'), M('列印設定', true, openPrintSettings, '手機、平板可以送到 Windows 電腦的印表機列印'), M('配送錯誤與考核', canPerf() || canDErr(), openPerfAdmin, '哪張銷貨單的哪個品項送錯、再度配送、考核績效表與獎懲規則'), M('獎金與薪資', canPayroll(), openPayroll, '業績獎金規則、每人薪資彙總、確認並匯出給薪資系統'), M('人員管理', canAttView() || canAttMgr(), openPeopleMgr, '人員資料、打卡類型、登入帳號綁定、送貨員、離職與復職'), M('上下班打卡', S.canWrite, openClock, '輸入員工代號和密碼，自動拍照並記錄位置'), M('我的考勤', S.canWrite, () => openMyAtt(), '看自己的出勤、請假和特休使用情況'), M('考勤管理', canAttView() || canAttMgr(), openAttAdmin, '統計表、出勤異常表、請假審核、人員與假別（薪資依據）'), M('保管管理', canCustody(), openCustody, '票據、費用原始單據、現金的保管位置與移交單（可列印 PDF）'), M('外務收款', canField(), openFieldPay, '外務人員登記收款（現金、支票），不用沖帳'), M('待沖帳收款', can('pay'), openFieldQueue, '會計把外務人員登記的收款沖到單據'), M('單據覆核', reviewOn() && canReviewPerm(), openReviewQueue, '待覆核的單據，一次覆核'), M('期間封存', S.isAdmin && reviewOn(), openPeriodLock, '依月份把訂單、帳款、庫存整批覆核並鎖定'), M('收款結算', can('pay'), openCollectSummary, '依收款人結算現金與待核對單據'), M('支票代收作業', can('pay'), openCollections, '批次送託收、兌現、退票'), M('票據管理', tabAllowed('acc'), goTab('acc', {accSeg:'note'}), '收到的支票、開出的支票、到期提醒，兌現與退票'), M('應付帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ap'})), M('其他收支作業', see('cash'), goTab('acc', {accSeg:'cash'}), '零用金帳簿（零用金-主管、零用金-出納）')]],
+    ['帳款', [M('客戶交易紀錄', can('sale') || can('pay') || S.isAdmin, () => openCustTx(), '選一位客戶和期間，列出銷貨與銷貨退回（可看商品明細、匯出）'), M('現金票據簽收', can('pay') || S.isAdmin, openHandover, '外務收的現金和支票，內勤當面點清、核對票號後簽收，保管責任轉到內勤'), M('月結稅金', can('pay') || S.isAdmin, () => openMonthTax(), '月結客戶月底算營業稅；每位客戶可以設定發票開銷貨額的幾 %，產生稅金單據、套印發票'), M('應收帳款清單回傳表', see('report') || can('pay'), openArReturn, '依負責營業所和月份，列出客戶簡稱、前期未收、應收帳款、稅金，結尾合計前期未收＋應收帳款＋稅金（每個營業所一頁，可列印、匯出）'), M('應收帳款彙總表', see('report') || can('pay'), () => openArSummary(), '每位客戶一行：前期金額、訂金、本期銷貨、銷退、本期應收、本期已沖帳款、未沖帳款（A4 橫式，可匯出）'), M('應收帳款對帳單', see('report') || can('pay'), () => openArStatement(), '每位客戶一頁：每張單據的明細、貨物金額＋加扣款＋稅金、已沖／未沖，上面可以印開窗信封的收件人'), M('應收帳款報表', see('report') || can('pay'), openArReport, '選帳款月份，依類別篩選或指定客戶，列出每張銷貨單明細，以及每位客戶的應收、已收、稅金清單與總額（可列印、匯出）'), M('應收帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ar'})), M('應收沖帳作業', can('pay'), () => openSettle({type:'customer'}), '現金、轉帳、支票、折讓'), M('批次沖帳', can('pay'), openBatchSettle, '貼上匯款文字，自動配對客戶並沖帳'), M('退貨管理', can('sale') || can('stock'), openReturnMgmt, '退貨商品：排除故障後退還客戶，或直接退款'), M('揀貨輔助', can('stock') || can('sale'), () => openPicking(), '依送貨員帶出當天要送的銷貨單，看照片和架位揀貨，可語音提示'), M('掃描 QR Code', true, () => openScan(), '掃銷貨單右上角的 QR Code 開揀貨、掃商品條碼看商品資料、掃架位標籤看架位資料（手機自動開相機、電腦用掃碼槍）'), M('架位管理', canShelf(), () => openShelfMgmt(), '建立貨架位置（可批次產生，或從 Excel／CSV 匯入架位清單）、列印架位 QR Code 標籤，看每個架位放了哪些商品'), M('商品架位調整', canShelf(), () => openShelfAdjust(), '掃貨架上的架位 QR Code，再掃商品條碼，商品就放到這個架位；也可以先掃商品再掃新架位'), M('架位設定', S.isAdmin, openShelfEditor, '快速填寫每個商品的貨架位置'), M('調庫補貨作業', can('stock') || S.isAdmin, openReplenish, '營業所庫存低於安全庫存時，依規則自動算出從工廠調多少，一鍵建立調撥單'), M('倉庫庫存規則', S.isAdmin, openWhRules, '工廠、營業所各自設定安全庫存與最小進貨批量、進貨批量'), M('拆解作業設定', can('stock') || S.isAdmin, openDisPlans, '庫存不足時，先設定好要拆哪個成品、怎麼拆，揀貨人員照提示做'), M('缺件補送', can('sale') || can('stock') || S.isAdmin, openMissList, '送貨時缺的商品：登記、排進出車排程補送、送完標記完成（不影響庫存與帳款）'), M('送貨清單', can('sale') || can('print'), openDeliveryList, '依送貨員列出當天要送的銷貨單，可列印'), M('出貨即時看板', can('sale') || can('stock'), openShipBoard, '電腦全螢幕顯示今天的出貨狀況：已送達、配送中、待出車、還沒排車，與各貨車進度，自動更新'), M('出車作業', S.canWrite, openDriverRun, '外務人員用：選配送人員、出車前確認、抵達公司，系統自動記錄時間並告訴你今天送了多少'), M('出車排程', can('sale') || can('stock'), () => openDispatch(), '貨車上午、下午行程：出車與回來時間、連結銷貨單或客戶訂單'), M('出車績效', see('report'), openTripStats, '依送貨員、車號、日期統計趟數、時間、單數與金額'), M('列印設定', true, openPrintSettings, '手機、平板可以送到 Windows 電腦的印表機列印'), M('配送錯誤與考核', canPerf() || canDErr(), openPerfAdmin, '哪張銷貨單的哪個品項送錯、再度配送、考核績效表與獎懲規則'), M('獎金與薪資', canPayroll(), openPayroll, '業績獎金規則、每人薪資彙總、確認並匯出給薪資系統'), M('人員管理', canAttView() || canAttMgr(), openPeopleMgr, '人員資料、打卡類型、登入帳號綁定、送貨員、離職與復職'), M('上下班打卡', S.canWrite, openClock, '輸入員工代號和密碼，自動拍照並記錄位置'), M('我的考勤', S.canWrite, () => openMyAtt(), '看自己的出勤、請假和特休使用情況'), M('考勤管理', canAttView() || canAttMgr(), openAttAdmin, '統計表、出勤異常表、請假審核、人員與假別（薪資依據）'), M('保管管理', canCustody(), openCustody, '票據、費用原始單據、現金的保管位置與移交單（可列印 PDF）'), M('外務收款', canField(), openFieldPay, '外務人員登記收款（現金、支票），不用沖帳'), M('待沖帳收款', can('pay'), openFieldQueue, '會計把外務人員登記的收款沖到單據'), M('單據覆核', reviewOn() && canReviewPerm(), openReviewQueue, '待覆核的單據，一次覆核'), M('期間封存', S.isAdmin && reviewOn(), openPeriodLock, '依月份把訂單、帳款、庫存整批覆核並鎖定'), M('收款結算', can('pay'), openCollectSummary, '依收款人結算現金與待核對單據'), M('支票代收作業', can('pay'), openCollections, '批次送託收、兌現、退票'), M('票據管理', tabAllowed('acc'), goTab('acc', {accSeg:'note'}), '收到的支票、開出的支票、到期提醒，兌現與退票'), M('應付帳款作業', tabAllowed('acc'), goTab('acc', {accSeg:'ap'})), M('其他收支作業', see('cash'), goTab('acc', {accSeg:'cash'}), '零用金帳簿（零用金-主管、零用金-出納）')]],
     ['報表與車輛', [M('價格等級與折扣', S.isAdmin, openPriceLevels, '客戶類別對應價格等級；依商品類別、編號設折扣率，依數量給特價，可設適用期間'), M('價格策略匯入匯出', S.isAdmin, openPriceIO, '價格規則、組合優惠與買送：匯出成 Excel／CSV，改好再匯入批次更新'), M('營運報表', see('report'), goTab('rep'), '銷貨、進貨、毛利、未結帳款'), M('事業部營業績效', see('report') || S.isAdmin, openBuReport, '網路事業部等各事業部的營業額、毛利、客單價，和上月比較'), M('車輛管理', tabAllowed('veh'), goTab('veh'), '加油、油耗、保養提醒'), M('加油儲值卡', tabAllowed('veh'), openFuelCards, '卡片餘額、儲值、連動零用金')]],
     ['成本', [M('進貨成本設定', see('cost'), openCostPage, '依實際進貨成本更新進價')]],
     ['系統', [M('系統設定', S.isAdmin, openSettings, '帳期、稅、倉庫、折讓'), M('事業部設定', S.isAdmin, openBuSettings, '網路事業部等事業部的名單；每位客戶在客戶資料裡選自己屬於哪個事業部'), M('清除所有資料', S.isAdmin, openWipe, '永久刪除交易資料，或全部資料（要先下載備份、輸入確認字）'), M('鍵盤快速鍵', true, openKeys, 'Enter 下一格、Ctrl+Enter 儲存、Esc 關閉、↑↓ 選擇、Ctrl+K 找功能'), M('費用保護', S.isAdmin, openGuard, '防止程式錯誤或被攻擊讓資料庫費用暴增：用量暴增就自動暫停，管理員確認後恢復'), M('LINE 通知設定', S.isAdmin, openLineSettings, '管理者名單、每日彙總時間、通知客戶的訊息內容、客戶綁定'), M('LINE 設定檢查', S.isAdmin, openLineCheck, '一步一步檢查 LINE 串接卡在哪裡：網站設定、雲端函式、LINE 傳進來、網站傳出去'), M('裝置管理', S.isAdmin, openDevices, '鎖定可以使用系統的裝置：每個帳號只能在管理員核准的手機、電腦使用'), M('登出系統', !!S.emp, () => logoutSys(), '離開目前登錄的員工，換人使用'), M('列印診斷', true, openPrintDiag, '檢查為什麼跳不出列印視窗'), M('登入帳號管理', S.isAdmin && typeof window.appCreateUser === 'function', openLoginAccounts, '新增使用者、設定權限層級'), M('登出', typeof window.appLogout === 'function', () => window.appLogout(), '離開目前的帳號'), M('使用者權限管理', S.isAdmin, openRoles, '使用者分類，依功能逐項勾選每個人可以使用的功能'), M('整批修改作業', S.isAdmin, openBatchEdit), M('庫存關帳作業', S.isAdmin, openClosing), M('資料庫備份', S.isAdmin, openBackup), M('程式備份', S.isAdmin, openProgramBackup)]]
@@ -18046,49 +18102,47 @@ function productSales(pid){
 }
 function openProductInfo(pid, opts){
   opts = opts || {};
-  const conv = opts.conv || (x => x), U = {mode:'time'};
-  liveSheet({title:'商品資訊'}, ['products', 'orders', 'corders', 'porders'], sh => {
+  /* -hi：取消「庫存資訊」；銷售歷史可選期間、搜尋客戶、一次列 50 筆可再看更多 */
+  const conv = opts.conv || (x => x), U = {mode:'time', from:'', to:'', q:'', n:50};
+  liveSheet({wide:{key:'pinfo', on:true}, title:'商品資訊'}, ['products', 'orders'], sh => {
     const p = S.products[pid]; if (!p) return false;
-    const stock = stockOf(pid), commit = S.d.commit[pid] || 0, inc = S.d.incoming[pid] || 0, avail = r3(stock + inc - commit);
-    const all = productSales(pid), me = opts.partnerId || '';
+    const redraw = () => render('orders'), me = opts.partnerId || '';
+    const every = productSales(pid), qn = U.q.trim().toLowerCase();
+    const all = every.filter(r => inRange(r.date, U) && (!qn || r.cust.toLowerCase().includes(qn)));
     const tq = all.reduce((a, r) => a + r.qty, 0), ta = all.reduce((a, r) => a + r.qty * r.price, 0);
-    const mine = me ? all.find(r => r.pid === me) : null;
-    const box = h('div');
+    const mine = me ? every.find(r => r.pid === me) : null;
     const pick = price => { if (!opts.onPick) return; opts.onPick(price); toast('已套用單價 ' + money(price)); sh.forceClose(); };
-    const fill = () => {
-      if (!all.length){ setKids(box, h('div', {class:'panel empty', text:'這個商品還沒有銷售紀錄'})); return; }
-      if (U.mode === 'time'){
-        setKids(box, h('div', {class:'panel'}, all.slice(0, 30).map(r => h('button', {class:'row', 'aria-label':'歷史 ' + r.no, onclick:() => opts.onPick ? pick(r2(conv(r.price))) : openOrderDetail(r.id)},
+    const srch = h('input', {class:'in', type:'search', placeholder:'搜尋客戶名稱', 'aria-label':'搜尋客戶', value:U.q, oninput:e => { U.q = e.target.value; U.n = 50; const pos = e.target.selectionStart; redraw(); const n = sh.bodyEl.querySelector('[aria-label="搜尋客戶"]'); if (n){ n.focus(); try { n.setSelectionRange(pos, pos); } catch (_) {} } }});
+    let box;
+    if (!all.length) box = h('div', {class:'panel empty', text:every.length ? '這個條件下沒有銷售紀錄' : '這個商品還沒有銷售紀錄'});
+    else if (U.mode === 'time'){
+      const show = all.slice(0, U.n);
+      box = h('div', null, h('div', {class:'panel'}, show.map(r => h('button', {class:'row', 'aria-label':'歷史 ' + r.no, onclick:() => opts.onPick ? pick(r2(conv(r.price))) : openOrderDetail(r.id)},
           h('span', {style:'min-width:0'}, h('b', {text:(r.pid && r.pid === me ? '★ ' : '') + r.cust}), h('br'), h('small', {text:r.date + '　' + r.no})),
-          h('span', {class:'right'}, h('b', {text:money(r2(r.price))}), h('br'), h('small', {text:num(r.qty) + ' ' + (p.unit || '')}))))));
-      } else {
-        const g = {};
-        for (const r of all){ const k = r.pid || '_'; const b = g[k] || (g[k] = {pid:r.pid, cust:r.cust, n:0, q:0, date:r.date, price:r.price, lq:r.qty}); b.n++; b.q += r.qty; }
-        const list = Object.values(g).sort((a, b) => b.date.localeCompare(a.date));
-        setKids(box, h('div', {class:'panel'}, list.map(b => h('button', {class:'row', 'aria-label':'客戶 ' + b.cust, onclick:() => opts.onPick ? pick(r2(conv(b.price))) : (b.pid ? openPartner(b.pid) : null)},
-          h('span', {style:'min-width:0'}, h('b', {text:(b.pid && b.pid === me ? '★ ' : '') + b.cust}), h('br'), h('small', {text:'上次 ' + b.date + '　買過 ' + b.n + ' 次，共 ' + num(b.q) + ' ' + (p.unit || '')})),
-          h('span', {class:'right'}, h('b', {text:money(r2(b.price))}), h('br'), h('small', {text:'上次單價'}))))));
-      }
-    };
-    const chips = h('div', {class:'chips', style:'padding-top:0'}, [['time', '依時間'], ['cust', '依客戶']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':U.mode === k, onclick:e => { U.mode = k; [...e.target.parentElement.children].forEach(b => b.setAttribute('aria-pressed', String(b === e.target))); fill(); }}, t)));
+          h('span', {class:'right'}, h('b', {text:money(r2(r.price))}), h('br'), h('small', {text:num(r.qty) + ' ' + (p.unit || '')}))))),
+        all.length > show.length ? h('button', {class:'btn ghost', style:'width:100%;margin-top:8px', 'aria-label':'顯示更多銷售歷史', onclick:() => { U.n += 50; redraw(); }}, '顯示更多（還有 ' + (all.length - show.length) + ' 筆）') : null);
+    } else {
+      const g = {};
+      for (const r of all){ const k = r.pid || '_'; const b = g[k] || (g[k] = {pid:r.pid, cust:r.cust, n:0, q:0, date:r.date, price:r.price, lq:r.qty}); b.n++; b.q += r.qty; }
+      const list = Object.values(g).sort((a, b) => b.date.localeCompare(a.date));
+      box = h('div', {class:'panel'}, list.map(b => h('button', {class:'row', 'aria-label':'客戶 ' + b.cust, onclick:() => opts.onPick ? pick(r2(conv(b.price))) : (b.pid ? openPartner(b.pid) : null)},
+        h('span', {style:'min-width:0'}, h('b', {text:(b.pid && b.pid === me ? '★ ' : '') + b.cust}), h('br'), h('small', {text:'上次 ' + b.date + '　買過 ' + b.n + ' 次，共 ' + num(b.q) + ' ' + (p.unit || '')})),
+        h('span', {class:'right'}, h('b', {text:money(r2(b.price))}), h('br'), h('small', {text:'上次單價'})))));
+    }
+    const chips = h('div', {class:'chips', style:'padding-top:0'}, [['time', '依時間'], ['cust', '依客戶']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':U.mode === k, onclick:() => { U.mode = k; redraw(); }}, t)));
     const body = h('div', null,
-      h('div', {class:'panel pad', style:'margin-bottom:12px'}, h('div', {class:'lg', text:p.name}), h('small', {text:p.sku + '　' + (p.category || '') + '　單位 ' + (p.unit || '')})),
-      h('div', {class:'sec-h'}, h('h2', {text:'庫存資訊'})),
-      h('div', {class:'panel pad', style:'margin-bottom:12px'},
-        kv('目前庫存', num(stock) + ' ' + (p.unit || '')), multiWh() ? whList().map(w => kv('　' + w.name, num(stockAt(pid, w.id)))) : null,
-        kv('客戶訂單預留', num(commit)), kv('採購在途', num(inc)), kv('預估可用', num(avail) + ' ' + (p.unit || '')),
-        p.safety > 0 ? kv('安全庫存', num(p.safety) + (stock <= p.safety ? '　⚠ 偏低' : '')) : null,
-        kv('標準售價', money(p.price || 0)), see('cost') ? kv('進價', money(p.cost || 0)) : null),
+      h('div', {class:'panel pad', style:'margin-bottom:12px'}, h('div', {class:'lg', text:p.name}), h('small', {text:p.sku + '　' + (p.category || '') + '　單位 ' + (p.unit || '')}), kv('標準售價', money(p.price || 0)), see('cost') ? kv('進價', money(p.cost || 0)) : null),
       h('div', {class:'sec-h'}, h('h2', {text:'銷售歷史（含所有客戶）'})),
-      all.length ? h('div', {class:'panel pad', style:'margin-bottom:8px'}, kv('成交筆數', all.length + ' 筆，共 ' + num(tq) + ' ' + (p.unit || '')), kv('最近成交價', money(r2(all[0].price)) + '　' + all[0].cust + '　' + all[0].date),
+      dateRangeBar(U, () => { U.n = 50; redraw(); }), fld('搜尋客戶', srch),
+      all.length ? h('div', {class:'panel pad', style:'margin-bottom:8px', 'aria-label':'銷售歷史摘要'}, kv('成交筆數', all.length + ' 筆，共 ' + num(tq) + ' ' + (p.unit || '')), kv('最近成交價', money(r2(all[0].price)) + '　' + all[0].cust + '　' + all[0].date),
         kv('平均單價', money(r2(ta / (tq || 1)))), kv('最低／最高', money(r2(Math.min(...all.map(r => r.price)))) + ' ／ ' + money(r2(Math.max(...all.map(r => r.price))))),
         mine ? kv('★ 這位客戶上次', money(r2(mine.price)) + '　' + mine.date + '　' + num(mine.qty) + ' ' + (p.unit || '')) : (me ? kv('★ 這位客戶', '沒買過這個商品') : null)) : null,
       opts.onPick && all.length ? h('p', {class:'hint', text:'點下面任一筆，就會把那個單價套用到這一行。單價為未稅價，含稅價的單據會自動換算。'}) : null,
       chips, box);
-    fill();
     return {body};
   });
 }
+const infoName = p => h('b', {class:'info-name', text:p.name, 'aria-label':'查看商品資訊', onclick:e => { const b = e.currentTarget.closest('.ln-h'), i = b && b.querySelector('[aria-label^="商品資訊"]'); if (i) i.click(); }});
 const infoBtn = (pid, o) => h('button', {class:'btn ghost sm', 'aria-label':'商品資訊 ' + (S.products[pid] || {}).name, onclick:() => openProductInfo(pid, o)}, '資訊');
 
 /* ================= 客戶基本資料匯入（CSV） ================= */
