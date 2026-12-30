@@ -571,6 +571,7 @@ html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="lap
 .bd-h .bd-clock{margin-left:auto;font-size:2.1em;font-weight:700;font-variant-numeric:tabular-nums}
 .bd-h button{background:#16233A;color:#E8EEF6;border:1px solid #2A3A55;border-radius:.6em;padding:.45em .9em;font-size:.9em;cursor:pointer}
 .bd-h button:hover{background:#1E2F4D}
+.bd-h button.bd-dsel.on{background:#2563EB;border-color:#3B82F6;color:#fff;font-weight:700}
 .bd-tiles{display:grid;grid-template-columns:repeat(7,1fr);gap:.8em;padding:.9em 1.4em 0;flex:none}
 .bd-t{background:#111B2B;border:1px solid #1E2A3B;border-radius:.9em;padding:.55em .9em;display:flex;flex-direction:column;gap:.05em}
 .bd-t small{color:#9FB0C6;font-size:.95em}
@@ -1590,12 +1591,12 @@ function boardModel(day){
 function openShipBoard(){
   if (!fxGate('shipBoard')) return;
   if (!can('sale') && !can('stock') && !S.isAdmin) return toast('你的角色沒有這項操作的權限');
-  const root = h('div', {class:'bd', role:'dialog', 'aria-label':'出貨即時看板'}), U = {auto:true, dir:1};
+  const root = h('div', {class:'bd', role:'dialog', 'aria-label':'出貨即時看板'}), U = {auto:true, dir:1, off:0};   /* -he：off＝0 今天、1 明天 */
   const clock = h('div', {class:'bd-clock', 'aria-label':'目前時間'});
   const tick = () => { const d = new Date(); clock.textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); };
   let scrollEls = [];
   const paint = () => {
-    const day = today(), M = boardModel(day), d0 = new Date(day + 'T00:00:00');
+    const day = addDays(today(), U.off), dayW = U.off ? '明天' : '今天', M = boardModel(day), d0 = new Date(day + 'T00:00:00');
     const volTxtB = o => { const i = stopVolInfo(o); return !i.n ? '' : i.vol > 0 ? num(i.vol) + ' 才' + (i.miss ? '＊' : '') : '材積未設定'; };
     const tile = (k, t, v) => h('div', {class:'bd-t ' + k, 'aria-label':'看板 ' + t}, h('small', {text:t}), h('b', {text:String(v)}));
     const stopEl = (st, i) => { const o = ordOf(st.orderId), ok = !!st.doneTime;
@@ -1613,8 +1614,8 @@ function openShipBoard(){
     const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'})), ...d.runs.map(r => runEl(d, r)));
     const listP = (cls, title, list) => h('div', {class:'bd-p ' + cls, 'aria-label':'看板' + title}, h('h3', null, title, h('b', {text:String(list.length)}), h('small', {text:'張'})),
       list.length ? list.slice(0, 30).map(o => h('div', {class:'it', 'aria-label':'看板' + title + ' ' + (o.no || o.id)}, h('span', null, isCo(o) ? h('span', {class:'tg', style:'color:#C084FC;margin-right:.3em', text:'訂'}) : null, stopCust(o), o.urgent ? h('span', {style:'color:#F87171;font-weight:700;margin-left:.4em;font-size:.85em', text:'早一點'}) : null), h('small', {text:(areaOf(o) || '') + (volTxtB(o) ? '　' + volTxtB(o) : '')}))) : h('small', {style:'color:#7F90A8', text:'沒有'}));
-    const left = h('div', {class:'bd-scroll', 'data-bd':'d'}, M.drivers.length ? h('div', {class:'bd-grid'}, M.drivers.map(dcard)) : h('div', {class:'bd-empty', text:'今天還沒有排車的配送單'}));
-    const vehP = M.vehs.length ? h('div', {class:'bd-p veh', 'aria-label':'看板各貨車材數'}, h('h3', null, '各貨車材數', h('small', {text:'今天'})),
+    const left = h('div', {class:'bd-scroll', 'data-bd':'d'}, M.drivers.length ? h('div', {class:'bd-grid'}, M.drivers.map(dcard)) : h('div', {class:'bd-empty', text:dayW + '還沒有排車的配送單'}));
+    const vehP = M.vehs.length ? h('div', {class:'bd-p veh', 'aria-label':'看板各貨車材數'}, h('h3', null, '各貨車材數', h('small', {text:dayW})),
       M.vehs.map(({v, L, miss, who}) => { const pc = L.cap ? L.pct : null, col = pc == null ? '#9FB0C6' : pc > 100 ? '#F87171' : pc >= 80 ? '#FBBF24' : '#4ADE80', sub = L.merged ? '全天 ' + num(L.total) + ' 才' : '上午 ' + num(L.va) + ' 才・下午 ' + num(L.vb) + ' 才';
         return h('div', {class:'vr', 'aria-label':'看板貨車 ' + vehLabel(v)}, h('div', {class:'vh'}, h('b', {text:(who.length ? who.join('、') + '　' : '') + vehLabel(v)}), h('span', {class:'vt', text:num(L.total) + ' 才'}), pc != null ? h('span', {class:'vp', style:'color:' + col, text:pctTxt(pc)}) : null),
           pc != null ? h('div', {class:'vb'}, h('i', {style:'width:' + Math.min(pc, 100) + '%;background:' + col})) : null,
@@ -1623,7 +1624,8 @@ function openShipBoard(){
     scrollEls = [left, right];
     const prev = {}; for (const e of root.querySelectorAll('[data-bd]')) prev[e.dataset.bd] = e.scrollTop;
     setKids(root,
-      h('div', {class:'bd-h'}, h('h1', {text:'出貨即時看板'}), h('span', {class:'bd-day', 'aria-label':'看板日期', text:day.replace(/-/g, '/') + '（' + WDN[d0.getDay()] + '）'}), clock,
+      h('div', {class:'bd-h'}, h('h1', {text:'出貨即時看板'}), h('span', {class:'bd-day', 'aria-label':'看板日期', text:day.replace(/-/g, '/') + '（' + WDN[d0.getDay()] + '）'}),
+        ...[[0, '今天'], [1, '明天']].map(([k, t]) => h('button', {class:'bd-dsel' + (U.off === k ? ' on' : ''), 'aria-label':'看板看' + t, 'aria-pressed':String(U.off === k), onclick:() => { if (U.off === k) return; U.off = k; paint(); }}, t)), clock,
         document.documentElement.requestFullscreen ? h('button', {'aria-label':'看板全螢幕', onclick:toggleFs}, '全螢幕') : null,
         h('button', {'aria-label':'關閉看板', onclick:() => api.close()}, '關閉')),
       h('div', {class:'bd-main'}, h('div', {class:'bd-col'}, h('h2', {text:'配送人員的行程（同出車作業）'}), left), h('div', {class:'bd-col'}, h('h2', {text:'待處理'}), right)),
@@ -17688,7 +17690,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hd';
+const APP_VERSION = '2026.10.11-he';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
