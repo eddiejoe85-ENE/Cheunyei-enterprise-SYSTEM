@@ -2973,7 +2973,7 @@ function openOrderDetail(id, opt){
         T.partner ? kv(PLABEL[T.partner], pt ? pt.name : '未指定') : null,
         o.type === 'transfer' ? kv('調撥', whName(o.whFrom) + ' → ' + whName(o.whTo)) : ((multiWh() || o.wh) && (T.money || o.type === 'adjust') && o.type !== 'tax' ? kv('倉庫', whName(orderWh(o))) : null),
         o.type === 'purchase' && o.volume ? kv('回頭車', o.truckDate + '　' + num(o.volume) + ' 才　運費 ' + money(o.freight || 0) + (o.freightCash ? '（零用金）' : '')) : null,
-        kv('建立者', (o.byName || who(o.by)) + (o.at ? '，' + fmtDT(o.at) : '')), o.byAcct ? kv('建立帳號', o.byAcct) : null, reviewKv('order', o), o.editedAt ? kv('最後修改', who(o.editedBy) + '，' + fmtDT(o.editedAt)) : null,
+        kv('建立者', (o.byName || who(o.by)) + (o.at ? '，' + fmtDT(o.at) : '')), o.byAcct ? kv('建立帳號', o.byAcct) : null, o.printN ? kv('列印紀錄', printNote(o)) : null, reviewKv('order', o), o.editedAt ? kv('最後修改', who(o.editedBy) + '，' + fmtDT(o.editedAt)) : null,
         (o.type === 'tax' && !isVoid && see('print')) ? kv('統一發票', mtaxSplOf(o) ? h('span', {style:'display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:flex-end'}, o.spl.map((x, i) => h('button', x.invNo ? {style:'text-decoration:underline', 'aria-label':'套印月結發票 ' + (i + 1), onclick:() => openInvoice(mtaxInvOrder(o, i))} : {class:'btn ghost sm', 'aria-label':'套印月結發票 ' + (i + 1), onclick:() => openInvoice(mtaxInvOrder(o, i))}, x.invNo || '套印 ' + (i + 1) + '/' + o.spl.length)))
           : h('button', o.invNo ? {style:'text-decoration:underline', 'aria-label':'套印月結發票', onclick:() => openInvoice(mtaxInvOrder(o))} : {class:'btn ghost sm', 'aria-label':'套印月結發票', onclick:() => openInvoice(mtaxInvOrder(o))}, o.invNo || '套印發票')) : null,
         (o.type === 'sale' && !isVoid && see('print')) ? kv('統一發票', o.invNo ? h('button', {style:'text-decoration:underline', onclick:() => openInvoice(id)}, o.invNo) : (isMonthTax(o) ? h('span', {'aria-label':'月結發票說明', text:'月結：月底整個月開一張（月結稅金）'}) : h('button', {class:'btn ghost sm', onclick:() => openInvoice(id)}, '套印發票'))) : null,
@@ -6375,7 +6375,7 @@ function openPrint(ref){
   sh.footEl.append(
     h('button', {class:'btn ghost', 'aria-label':'下載列印檔', onclick:() => saveFile((formOn() ? '銷貨單套印' : T.label) + '_' + o.no + '.html', html(true))}, icon('down'), '下載'),
     adminBtn,
-    h('button', {class:'btn grow', onclick:() => printNow(html(false), (formOn() ? '銷貨單套印' : T.label) + '_' + o.no + '.html', () => html(true), formOn() ? {form:tp.id} : null)}, '列印'));
+    h('button', {class:'btn grow', onclick:async () => { if (!(await confirmStmtFirst(o)) || !(await confirmReprint(o))) return; printNow(html(false), (formOn() ? '銷貨單套印' : T.label) + '_' + o.no + '.html', () => html(true), formOn() ? {form:tp.id} : null); markPrinted(o); }}, '列印'));
   paint();
 }
 
@@ -6586,11 +6586,49 @@ function printDirectBuild(o, opt){
   const mk = standalone => on ? tp.html(o, F, slipFormLayout(tp.id), local, np ? {standalone, noPrice:true} : {standalone}) : slipHTML(o, np ? {...P, price:false} : P, standalone);
   return {html:mk(false), standalone:() => mk(true), fname:(on ? '銷貨單套印' : (TYPES[o.type] || TYPES.sale).label) + (np ? '（出貨單）' : '') + '_' + o.no + '.html', meta:on ? {form:tp.id} : null};
 }
-function printDirect(ref, opt){
+/* -hl：銷貨單列印次數：再印一次時提示已經印過幾次；按下列印／直接列印就加 1（記在單據 printN、printAt、printBy） */
+const printNote = o => { const n = Number(o && o.printN) || 0; return n ? '已列印 ' + n + ' 次（最後 ' + fmtDT(o.printAt) + '，' + who(o.printBy) + '）' : ''; };
+async function confirmReprint(o){
+  const cur = (o && S.orders[o.id]) || o; if (!cur || !(Number(cur.printN) > 0)) return true;
+  return dialog({title:'這張單已經列印過', msg:cur.no + ' ' + printNote(cur) + '。\n要再印一次嗎？', ok:'再印一次', cancel:'不印了'});
+}
+function markPrinted(o){
+  const cur = (o && S.orders[o.id]) || o; if (!cur || !cur.id) return;
+  Promise.resolve(S.db.doc('orders/' + cur.id).update({printN:(Number(cur.printN) || 0) + 1, printAt:Date.now(), printBy:S.meId || ''})).catch(() => {});
+}
+/* -hm：應收帳款對帳單的列印紀錄：記在客戶資料 stmtPr（帳款月份 → {n, at, by}），只留最近 12 個月 */
+const stmtPrOf = (pt, bm) => ((pt && pt.stmtPr) || {})[bm] || null;
+function markStmtPrinted(ids, bm){
+  for (const id of ids){
+    const pt = S.partners[id]; if (!pt) continue;
+    const old = pt.stmtPr || {}, cur = old[bm] || {}, next = {...old, [bm]:{n:(Number(cur.n) || 0) + 1, at:Date.now(), by:S.meId || ''}};
+    for (const k of Object.keys(next).sort().slice(0, -12)) delete next[k];
+    Promise.resolve(S.db.doc('partners/' + id).update({stmtPr:next})).catch(() => {});
+  }
+}
+/* 月結客戶結帳日後印銷貨單：上一個帳款月份有帳款、對帳單還沒印 → 問要不要先印對帳單（「繼續印銷貨單」後，這次開著系統就不再為同一位客戶、同一個月份提醒） */
+const stmtAsked = new Set();
+function stmtDueFor(o){
+  if (!o || o.type !== 'sale' || !o.partnerId) return null;
+  const pt = S.partners[o.partnerId]; if (!pt || billingOf(pt) !== 'cycle') return null;
+  const bm = prevMonth(billMonth(today(), cutoffOf(pt)));
+  if (stmtPrOf(pt, bm) || stmtAsked.has(pt.id + '_' + bm)) return null;
+  const r = arBookOf(pt, {from:bm, to:bm, by:'bill', f:{}, q:'', skip:new Set(), empty:false});
+  return r.docs.length || Math.abs(r.left) > 0.004 ? {pt, bm, r} : null;
+}
+async function confirmStmtFirst(o){
+  const d = stmtDueFor(o); if (!d) return true;
+  const go = await dialog({title:'還沒印這位客戶的對帳單', msg:(d.pt.shortName || d.pt.name) + ' 是月結客戶，' + cycleLabel(d.bm, cutoffOf(d.pt)) + ' 已經結帳（未沖 ' + money(d.r.left) + '），應收帳款對帳單還沒印過。\n要先印對帳單嗎？', ok:'先印對帳單', cancel:'繼續印銷貨單'});
+  if (go){ openArStatement({from:d.bm, to:d.bm, pid:d.pt.id}); return false; }
+  stmtAsked.add(d.pt.id + '_' + d.bm); return true;
+}
+async function printDirect(ref, opt){
   const o = typeof ref === 'string' ? S.orders[ref] : ref;
   if (!o) return toast('找不到這張單據');
+  if (!(await confirmStmtFirst(o)) || !(await confirmReprint(o))) return;
   const b = printDirectBuild(o, opt);
   printNow(b.html, b.fname, b.standalone, b.meta);
+  markPrinted(o);
 }
 function firePrint(fr){
   const cw = fr && fr.contentWindow;
@@ -8791,7 +8829,7 @@ const AR_BLANK = '（未填）';
 const arDim = k => AR_DIMS.find(d => d.k === k);
 function arCustomers(U){
   const q = U.q.trim().toLowerCase();
-  return Object.values(S.partners).filter(p => p.type === 'customer' && AR_DIMS.every(d => !U.f[d.k] || !U.f[d.k].size || U.f[d.k].has(d.get(p) || AR_BLANK)) && (!q || (String(p.code || '') + ' ' + p.name + ' ' + (p.shortName || '')).toLowerCase().includes(q))).sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'zh-TW', {numeric:true}) || cmpName(a, b));
+  return Object.values(S.partners).filter(p => p.type === 'customer' && AR_DIMS.every(d => !U.f[d.k] || !U.f[d.k].size || U.f[d.k].has(d.get(p) || AR_BLANK)) && (!q || (String(p.code || '') + ' ' + p.name + ' ' + (p.shortName || '')).toLowerCase().includes(q)) && (!U.pr || U.by === 'cal' || (U.pr === 'yes') === !!stmtPrOf(p, U.to))).sort((a, b) => String(a.code || '').localeCompare(String(b.code || ''), 'zh-TW', {numeric:true}) || cmpName(a, b));
 }
 const arOrdersOf = (pt, U) => Object.values(S.orders).filter(o => o.partnerId === pt.id && o.status !== 'void' && (o.type === 'sale' || o.type === 'sale_return' || o.type === 'tax') && (U.by === 'cal' ? String(o.date).slice(0, 7) === U.month : docBillMonth(o, pt) === U.month)).sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.no).localeCompare(String(b.no)));
 function arFig(o){ const sg = TYPES[o.type].money, total = r2(sg * (o.total || 0)), tax = r2(sg * (Number(o.tax) || 0)), rec = r2(sg * effPaid(o)); return {o, sg, total, tax, net:r2(total - tax), rec, due:r2(total - rec), lines:(o.lines || []).map(l => ({sku:l.sku || '', name:l.name || '', qty:l.qty, unit:l.unit || '', price:l.price, amt:r2(sg * amtOf(l.qty, l.price))}))}; }
@@ -9122,7 +9160,7 @@ function openRetFix(){
 /* ---- 畫面：帳款月份（從～到）、篩選客戶，兩張報表共用 ---- */
 function arBookState(pre){
   const cur = billMonth(today(), cutoff());
-  return {from:(pre && pre.from) || cur, to:(pre && pre.to) || (pre && pre.from) || cur, by:'bill', f:{}, q:'', skip:new Set(), empty:false, openF:false, env:true, pays:true, only:pre && pre.pid ? new Set([pre.pid]) : null,
+  return {from:(pre && pre.from) || cur, to:(pre && pre.to) || (pre && pre.from) || cur, by:'bill', f:{}, q:'', pr:'', skip:new Set(), empty:false, openF:false, env:true, pays:true, only:pre && pre.pid ? new Set([pre.pid]) : null,
     dx:(() => { try { return Math.max(Number(localStorage.getItem('arLabDx1')) || 0, 0); } catch (_) { return 0; } })(), paper:arStmtPaperLocal(), ...arStmtOffLocal()};
 }
 function arBookControls(U, rer){
@@ -9139,9 +9177,10 @@ function arBookControls(U, rer){
       [['bill', '依結帳日'], ['cal', '日曆月份']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':U.by === k, 'aria-label':'月份方式 ' + t, onclick:() => { U.by = k; rer(); }}, t))),
     h('small', {class:'hint', style:'display:block', 'aria-label':'帳款月份範圍', text:'帳款月 ' + arBookMonthTxt(U) + '：' + (U.by === 'cal' ? '日曆月份（1 日～月底）' : cycleRange(U.from, cutoff())[0] + '～' + cycleRange(U.to, cutoff())[1] + '；有專屬結帳日的客戶依他自己的結帳日')}),
     U.only ? h('div', {class:'note', style:'margin:8px 0 0'}, h('span', {text:'只印這位客戶：' + [...U.only].map(id => (S.partners[id] || {}).name || '').join('、') + '　'}), h('button', {class:'btn plain sm', 'aria-label':'改成全部客戶', onclick:() => { U.only = null; rer(); }}, '改成全部客戶')) :
-    h('details', {class:'panel pad', style:'margin:10px 0 0', open:U.openF || AR_DIMS.some(d => U.f[d.k] && U.f[d.k].size)}, h('summary', {style:'cursor:pointer;font-weight:700', text:'篩選客戶（' + AR_DIMS.filter(d => U.f[d.k] && U.f[d.k].size).length + ' 項）', onclick:() => { U.openF = !U.openF; }}),
+    h('details', {class:'panel pad', style:'margin:10px 0 0', open:U.openF || !!U.pr || AR_DIMS.some(d => U.f[d.k] && U.f[d.k].size)}, h('summary', {style:'cursor:pointer;font-weight:700', text:'篩選客戶（' + (AR_DIMS.filter(d => U.f[d.k] && U.f[d.k].size).length + (U.pr ? 1 : 0)) + ' 項）', onclick:() => { U.openF = !U.openF; }}),
       h('label', {class:'search', style:'margin:8px 0 0'}, icon('search'), h('input', {type:'search', placeholder:'客戶編號或名稱', value:U.q, autocomplete:'off', 'aria-label':'搜尋客戶', onchange:e => { U.q = e.target.value; rer(); }})),
       ...AR_DIMS.map(d => { const vals = dimVals(d); return vals.length > 1 || (vals.length === 1 && vals[0] !== AR_BLANK) ? h('div', {style:'margin-top:8px'}, h('small', {class:'hint', text:d.label + '（可複選）'}), h('div', {class:'chips', style:'padding-top:2px;flex-wrap:wrap'}, vals.map(v => fchip(d, v)))) : null; }),
+      U.by !== 'cal' ? h('div', {style:'margin-top:8px'}, h('small', {class:'hint', text:'對帳單列印（' + U.to + ' 帳款月份）'}), h('div', {class:'chips', style:'padding-top:2px;flex-wrap:wrap'}, [['', '全部'], ['no', '還沒列印'], ['yes', '已列印過']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':(U.pr || '') === k, 'aria-label':'對帳單列印篩選 ' + t, onclick:() => { U.pr = k; rer(); }}, t)))) : null,
       h('label', {class:'check', style:'margin-top:8px'}, h('input', {type:'checkbox', checked:U.empty, 'aria-label':'也列沒有帳款的客戶', onchange:e => { U.empty = e.target.checked; rer(); }}), '也列這段期間沒有帳款、也沒有前期金額的客戶'))];
 }
 const arBookM = U => { const M = arBookModel(U); if (U.only){ M.rows = M.list.filter(r => U.only.has(r.pt.id)); if (!M.rows.length) M.rows = [...U.only].map(id => S.partners[id]).filter(Boolean).map(pt => arBookOf(pt, U)); M.custN = M.rows.length; for (const k of AR_BOOK_KEYS) M.tot[k] = r2(M.rows.reduce((t, r) => t + r[k], 0)); } return M; };
@@ -9193,7 +9232,7 @@ function openArStatement(pre){
         h('button', {class:'btn ghost sm', 'aria-label':'印對帳單測試頁', onclick:() => printNow(arStmtTestHTML(U, false), '對帳單測試頁.html', () => arStmtTestHTML(U, true), {form:'arstmt'})}, '印連續 3 張測試頁'),
         h('details', {class:'fold', style:'margin-top:8px', 'aria-label':'連續報表紙設定說明'}, h('summary', {text:'第一次用連續報表紙（每台電腦設定一次）'}), h('div', {class:'fold-b'}, h('ol', {style:'margin:0;padding-left:20px;font-size:14px;color:var(--ink2)'}, (key === 'letter' ? STEPS_L : STEPS).map(t => h('li', {text:t, style:'margin-bottom:4px'})))))]
         : h('small', {class:'hint', style:'display:block', text:'一般印表機（雷射、噴墨）用 A4 紙；每位客戶從新的一頁開始，一頁印不下會自動接到下一頁。'}));
-    const listRows = U.only ? null : M.list.map(r => h('label', {class:'row', style:'align-items:center;cursor:pointer', 'data-name':r.pt.name}, h('span', {style:'display:flex;gap:10px;align-items:center;min-width:0'}, h('input', {type:'checkbox', checked:!U.skip.has(r.pt.id), 'aria-label':'納入對帳單 ' + r.pt.name, onchange:e => { if (e.target.checked) U.skip.delete(r.pt.id); else U.skip.add(r.pt.id); rer(); }}), h('span', {style:'min-width:0'}, h('b', {text:(r.pt.code ? r.pt.code + '　' : '') + (r.pt.shortName || r.pt.name)}), h('br'), h('small', {text:r.docs.length + ' 張單據　本期應收 ' + money(r.recv) + '　未沖 ' + money(r.left)}))), h('span')));
+    const listRows = U.only ? null : M.list.map(r => h('label', {class:'row', style:'align-items:center;cursor:pointer', 'data-name':r.pt.name}, h('span', {style:'display:flex;gap:10px;align-items:center;min-width:0'}, h('input', {type:'checkbox', checked:!U.skip.has(r.pt.id), 'aria-label':'納入對帳單 ' + r.pt.name, onchange:e => { if (e.target.checked) U.skip.delete(r.pt.id); else U.skip.add(r.pt.id); rer(); }}), h('span', {style:'min-width:0'}, h('b', {text:(r.pt.code ? r.pt.code + '　' : '') + (r.pt.shortName || r.pt.name)}), h('br'), h('small', {text:r.docs.length + ' 張單據　本期應收 ' + money(r.recv) + '　未沖 ' + money(r.left) + (U.by !== 'cal' ? (stmtPrOf(r.pt, U.to) ? '　已列印 ' + stmtPrOf(r.pt, U.to).n + ' 次（' + fmtDT(stmtPrOf(r.pt, U.to).at) + '）' : '　還沒列印') : '')}))), h('span')));
     const body = h('div', null, ...arBookControls(U, rer), retFixNote(), paperBox,
       h('label', {class:'check', style:'margin-top:10px'}, h('input', {type:'checkbox', checked:U.env, 'aria-label':'印信封開窗的收件人', onchange:e => { U.env = e.target.checked; rer(); }}), '最上面印收件人（地址、客戶名稱），對摺放進開窗信封'),
       U.env ? h('div', {class:'f', style:'margin:4px 0 0'}, h('label', {text:'收件人離左邊界多少 mm（0 ＝ 貼著左邊）'}), h('input', {class:'in', type:'text', inputmode:'decimal', value:U.dx || '', placeholder:'例：25', 'aria-label':'收件人左邊位置', onchange:e => { U.dx = Math.max(toNum(e.target.value), 0); try { localStorage.setItem('arLabDx1', String(U.dx)); } catch (_) {} rer(); }})) : null,
@@ -9202,7 +9241,7 @@ function openArStatement(pre){
         h('div', {style:'display:flex;gap:8px;margin-bottom:6px'}, h('button', {class:'btn ghost sm', 'aria-label':'全選客戶', onclick:() => { U.skip.clear(); rer(); }}, '全選'), h('button', {class:'btn ghost sm', 'aria-label':'全部不選', onclick:() => { M.list.forEach(r => U.skip.add(r.pt.id)); rer(); }}, '全部不選')),
         M.list.length ? h('div', {class:'panel', style:'max-height:40vh;overflow:auto', 'aria-label':'對帳單客戶'}, listRows) : h('div', {class:'panel empty', text:'這段期間沒有客戶帳款'})] : null,
       h('div', {class:'sec-h', style:'margin-top:12px'}, h('h2', {text:'預覽（第一位的第一頁）'})), M.rows.length ? pv : h('div', {class:'panel empty', text:'沒有要印的客戶'}));
-    return {body, foot:[h('button', {class:'btn grow', 'aria-label':'列印對帳單', disabled:!M.rows.length, onclick:() => { const m = arBookM(U); printNow(arStmtHTML(m, U, false), '應收帳款對帳單_' + U.from + '.html', () => arStmtHTML(m, U, true), {form:'arstmt'}); }}, '列印（' + M.custN + ' 位，' + P.short + '）'),
+    return {body, foot:[h('button', {class:'btn grow', 'aria-label':'列印對帳單', disabled:!M.rows.length, onclick:() => { const m = arBookM(U); printNow(arStmtHTML(m, U, false), '應收帳款對帳單_' + U.from + '.html', () => arStmtHTML(m, U, true), {form:'arstmt'}); if (U.by !== 'cal') markStmtPrinted(m.rows.map(r => r.pt.id), U.to); }}, '列印（' + M.custN + ' 位，' + P.short + '）'),
       see('export') ? h('button', {class:'btn ghost', 'aria-label':'匯出對帳單', disabled:!M.rows.length, onclick:() => openExport(dsArStatement(arBookM(U)))}, icon('down'), '匯出') : null].filter(Boolean)};
   });
 }
@@ -9247,7 +9286,7 @@ function openArReport(month){
     const M = arModel(U), mv = d => { const [y, m] = U.month.split('-').map(Number), dt = new Date(y, m - 1 + d, 1); U.month = dt.getFullYear() + '-' + pad(dt.getMonth() + 1); render('orders'); };
     const dimVals = d => { const set = new Set(Object.values(S.partners).filter(p => p.type === 'customer').map(p => d.get(p) || AR_BLANK)); return [...set].sort((a, b) => a === AR_BLANK ? 1 : b === AR_BLANK ? -1 : String(a).localeCompare(String(b), 'zh-TW')); };
     const fchip = (d, v) => h('button', {class:'chip', 'aria-pressed':!!(U.f[d.k] && U.f[d.k].has(v)), 'aria-label':'篩選 ' + d.label + ' ' + v, onclick:() => { const st = U.f[d.k] = U.f[d.k] || new Set(); if (st.has(v)) st.delete(v); else st.add(v); render('orders'); }}, v);
-    const filters = h('details', {class:'panel pad', style:'margin:10px 0', open:U.openF || AR_DIMS.some(d => U.f[d.k] && U.f[d.k].size)}, h('summary', {style:'cursor:pointer;font-weight:700', text:'篩選客戶（' + AR_DIMS.filter(d => U.f[d.k] && U.f[d.k].size).length + ' 項）', onclick:() => { U.openF = !U.openF; }}),
+    const filters = h('details', {class:'panel pad', style:'margin:10px 0', open:U.openF || !!U.pr || AR_DIMS.some(d => U.f[d.k] && U.f[d.k].size)}, h('summary', {style:'cursor:pointer;font-weight:700', text:'篩選客戶（' + (AR_DIMS.filter(d => U.f[d.k] && U.f[d.k].size).length + (U.pr ? 1 : 0)) + ' 項）', onclick:() => { U.openF = !U.openF; }}),
       ...AR_DIMS.map(d => { const vals = dimVals(d); return vals.length > 1 || (vals.length === 1 && vals[0] !== AR_BLANK) ? h('div', {style:'margin-top:8px'}, h('small', {class:'hint', text:d.label + '（可複選）'}), h('div', {class:'chips', style:'padding-top:2px;flex-wrap:wrap'}, vals.map(v => fchip(d, v)))) : null; }),
       h('button', {class:'btn plain sm', style:'margin-top:8px', 'aria-label':'清除篩選', onclick:() => { U.f = {}; U.q = ''; render('orders'); }}, '清除篩選'));
     const search = h('label', {class:'search', style:'margin:8px 0'}, icon('search'), h('input', {type:'search', placeholder:'搜尋客戶編號或名稱', value:U.q, autocomplete:'off', 'aria-label':'搜尋客戶', oninput:e => { U.q = e.target.value; clearTimeout(search.t); search.t = setTimeout(() => render('orders'), 250); }}));
@@ -17760,7 +17799,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hk';
+const APP_VERSION = '2026.10.11-hm';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
