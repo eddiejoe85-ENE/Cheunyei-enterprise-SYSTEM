@@ -8769,6 +8769,53 @@ function runInfo(runs){
 const minsBetween = (a, b) => Math.max(Math.round((b - a) / 60000), 0);
 const countTxt = i => i.n + ' 張' + (i.cos ? '（銷貨單 ' + i.sales + '、客戶訂單 ' + i.cos + '）' : '');
 async function syncTripOrders(t, removedIds){ const x = await syncTripOrders0(t, removedIds); lineDeliveryNotices(t).catch(e => console.error(e)); return x; }
+/* -hw：出車作業「列印銷貨單（可多選）」：外務人員自己挑多張銷貨單號，選有價格或不含價格，一次列印 */
+function openBatchPrint(){
+  const st = {range:'today', q:'', price:true, sel:new Set()};
+  const sh = sheet({title:'列印銷貨單（可多選）'});
+  const RANGES = [['today', '今天'], ['tomorrow', '明天'], ['week', '近 7 天'], ['all', '近 60 天']];
+  const inR = o => { const t = today(), d = String(o.date || ''); return st.range === 'today' ? d === t : st.range === 'tomorrow' ? d === addDays(t, 1) : st.range === 'week' ? d >= addDays(t, -6) && d <= t : d >= addDays(t, -59); };
+  const nm = o => { const p = S.partners[o.partnerId] || {}; return p.shortName || p.name || o.partnerName || ''; };
+  const list = () => { const q = st.q.trim().toLowerCase();
+    return Object.values(S.orders).filter(o => o.type === 'sale' && o.status !== 'void' && inR(o) && (!q || (String(o.no || '') + ' ' + nm(o)).toLowerCase().includes(q))).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.no || '').localeCompare(String(a.no || ''))); };
+  const listBox = h('div'), sumEl = h('small', {class:'hint', 'aria-label':'已選張數'}), goBtn = h('button', {class:'btn grow', 'aria-label':'列印選取的銷貨單'});
+  const qi = h('input', {class:'in', type:'search', placeholder:'搜尋單號或客戶', 'aria-label':'搜尋單號或客戶', oninput:e => { st.q = e.target.value; paint(); }});
+  const rangeBox = h('div', {class:'chips', style:'padding:6px 0'}), priceBox = h('div', {class:'chips', style:'padding:0 0 6px'});
+  const paint = () => {
+    const rows = list(), shown = rows.slice(0, 100);
+    for (const id of [...st.sel]) if (!S.orders[id] || S.orders[id].status === 'void') st.sel.delete(id);
+    setKids(rangeBox, ...RANGES.map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.range === k, 'aria-label':'範圍 ' + t, onclick:() => { st.range = k; paint(); }}, t)));
+    setKids(priceBox, h('small', {class:'hint', style:'align-self:center', text:'列印內容'}), ...[[true, '有價格的銷貨單'], [false, '不含價格（出貨單）']].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':st.price === k, 'aria-label':'列印 ' + t, onclick:() => { st.price = k; paint(); }}, t)));
+    const allOn = shown.length > 0 && shown.every(o => st.sel.has(o.id));
+    setKids(listBox, h('div', {style:'display:flex;justify-content:space-between;align-items:center;gap:8px;margin:4px 0'}, h('small', {class:'hint', text:'共 ' + rows.length + ' 張' + (rows.length > shown.length ? '（只列前 ' + shown.length + ' 張，請用搜尋縮小）' : '')}),
+      shown.length ? h('button', {class:'btn ghost sm', 'aria-label':allOn ? '取消全選' : '全選目前列出的', onclick:() => { for (const o of shown) allOn ? st.sel.delete(o.id) : st.sel.add(o.id); paint(); }}, allOn ? '取消全選' : '全選') : null),
+      shown.length ? h('div', {class:'panel'}, shown.map(o => { const on = st.sel.has(o.id), n = Number(o.printN) || 0;
+        return h('label', {class:'row', style:'cursor:pointer;display:flex;gap:10px;align-items:center;text-align:left', 'aria-label':'選 ' + o.no},
+          h('input', {type:'checkbox', checked:on, 'aria-label':'勾選 ' + o.no, style:'width:22px;height:22px;flex:none', onchange:e => { e.target.checked ? st.sel.add(o.id) : st.sel.delete(o.id); paintSum(); }}),
+          h('span', {style:'min-width:0;flex:1;text-align:left'}, h('b', {text:o.no}), h('br'), h('small', {class:'hint', text:o.date + '　' + nm(o) + (n ? '　已印 ' + n + ' 次' : '')})),
+          h('span', {style:'flex:none;white-space:nowrap', text:money(o.total)})); })) : h('div', {class:'panel empty', text:'這個範圍沒有銷貨單'}));
+    paintSum();
+  };
+  const paintSum = () => { sumEl.textContent = st.sel.size ? '已選 ' + st.sel.size + ' 張' : '還沒選單據'; goBtn.textContent = st.sel.size ? '列印選取的 ' + st.sel.size + ' 張' : '列印'; goBtn.disabled = !st.sel.size; };
+  let busy = false;
+  goBtn.onclick = async () => {
+    if (busy || !st.sel.size) return;
+    const os = [...st.sel].map(id => S.orders[id]).filter(Boolean).sort((a, b) => String(a.no).localeCompare(String(b.no)));
+    const again = os.filter(o => Number(o.printN) > 0), due = os.map(o => stmtDueFor(o)).filter(Boolean);
+    const notes = [];
+    if (again.length) notes.push(again.length + ' 張已經印過（' + again.slice(0, 4).map(o => o.no + ' 已印 ' + o.printN + ' 次').join('、') + (again.length > 4 ? '…' : '') + '）');
+    if (due.length){ const seen = new Set(); notes.push('月結客戶 ' + due.filter(x => !seen.has(x.pt.id) && seen.add(x.pt.id)).map(x => x.pt.shortName || x.pt.name).slice(0, 5).join('、') + (seen.size > 5 ? '…' : '') + ' 的上期對帳單還沒印'); }
+    if (notes.length && !(await dialog({title:'確認一起列印 ' + os.length + ' 張', msg:notes.join('\n') + '\n\n仍要全部列印嗎？', ok:'全部列印', cancel:'先不印'}))) return;
+    busy = true; goBtn.disabled = true;
+    try {
+      for (let i = 0; i < os.length; i++){ const b = printDirectBuild(os[i], st.price ? null : {noPrice:true}); toast('列印 ' + (i + 1) + ' / ' + os.length + '　' + os[i].no); printNow(b.html, b.fname, b.standalone, b.meta); markPrinted(os[i]); if (i < os.length - 1) await new Promise(r => setTimeout(r, 900)); }
+      toast('已送出 ' + os.length + ' 張列印'); sh.forceClose();
+    } finally { busy = false; }
+  };
+  put(sh.bodyEl, h('div', {class:'note', style:'margin-top:0', text:'勾選要印的銷貨單（可多張），選有價格或不含價格，再按下面的列印。'}), rangeBox, qi, priceBox, listBox);
+  sh.footEl.append(sumEl, goBtn);
+  paint();
+}
 function openDriverRun(){
   if (!fxGate('driverRun')) return;
   if (!S.canWrite) return toast('這個帳號是唯讀的，不能記錄出車時間');
@@ -8779,6 +8826,7 @@ function openDriverRun(){
     const day = today(), all = names(), withTrips = new Set(Object.values(S.trips).filter(t => t.date === day && (t.stops || []).length).map(t => tripDriver(t)).filter(Boolean));
     if (name && !all.includes(name)) name = '';
     const body = h('div', null, h('div', {class:'note', style:'margin-top:0', text:'今天 ' + day + '　選配送人員 → 出車前確認 → 送貨 → 回到公司按「抵達公司」，系統自動記錄時間。'}),
+      (see('print') || S.isAdmin || fxOn('driverRun')) ? h('button', {class:'btn ghost', style:'width:100%;min-height:50px;margin:6px 0 0', 'aria-label':'列印銷貨單（可多選）', onclick:openBatchPrint}, '列印銷貨單（可多選）') : null,
       h('div', {class:'sec-h'}, h('h2', {text:'配送人員'})),
       all.length ? h('div', {class:'chips', style:'padding-top:0'}, all.map(n => h('button', {class:'chip', 'aria-pressed':name === n, 'aria-label':'配送人員 ' + n, onclick:() => { name = n; try { localStorage.setItem(DRV_LS, n); } catch (_) {} render('trips'); }}, n + (withTrips.has(n) ? '（今天有單）' : '')))) : h('div', {class:'note warn', text:'還沒有配送人員。到「人員管理」把員工設成送貨員，或在「出車排程」指定送貨員。'}));
     if (!name){ body.append(h('div', {class:'panel empty', text:'請先選擇配送人員'})); return {body}; }
@@ -14840,7 +14888,7 @@ function printNow(html, fname, standaloneFn, meta){
   if (!isPhoneLike() || localPrintOk()) return printLocal(html, fname, standaloneFn);
   return phonePrint(html, fname, standaloneFn, meta);
 }
-try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {printForTest:{printDirectBuild:(o, opt) => printDirectBuild(o, opt), printDirect:(r, opt) => printDirect(r, opt), kioskGuide:() => kioskGuide(), printNow:(...x) => printNow(...x), openPrintSettings:() => openPrintSettings(), stationOnline:x => stationOnline(x), isPhoneLike:() => isPhoneLike(), openPrintStation:() => openPrintStation()}}); } catch (_) {}
+try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {batchPrintForTest:{open:() => openBatchPrint()}, printForTest:{printDirectBuild:(o, opt) => printDirectBuild(o, opt), printDirect:(r, opt) => printDirect(r, opt), kioskGuide:() => kioskGuide(), printNow:(...x) => printNow(...x), openPrintSettings:() => openPrintSettings(), stationOnline:x => stationOnline(x), isPhoneLike:() => isPhoneLike(), openPrintStation:() => openPrintStation()}}); } catch (_) {}
 try { if (window.__TESTHOOK) window.__app = Object.assign(window.__app || {}, {slipShareForTest:{slipFormLocal:x => slipFormLocal(x), saveSlipFormLocal:(...x) => saveSlipFormLocal(...x), slipUsesShared:x => slipUsesShared(x), publishSlipShared:(...x) => publishSlipShared(...x), setSlipModeOwn:x => setSlipModeOwn(x), slipSharedOf:x => slipSharedOf(x), slipModeOwn:() => slipModeOwn(), openPrint:x => openPrint(x)}}); } catch (_) {}
 /* 套印單據送到列印站：印表機的位置補正以列印站那台電腦為準（換掉送出那台裝置的位移） */
 function stationOffset(html, form){
@@ -17199,7 +17247,8 @@ function cashView(){
   const fundChips = h('div', {class:'chips', style:'padding:12px 0 8px', 'aria-label':'零用金篩選'}, [['', '全部（合計）'], ...CASH_FUNDS.map(f => [f.id, f.name])].map(([k, t]) => h('button', {class:'chip', 'aria-pressed':(q.fund || '') === k, 'aria-label':'看 ' + t, onclick:() => { U.fund = k; redraw(); }}, t)));
   wrap.append(
     h('div', {class:'panel ledger', 'aria-label':'零用金結餘'}, h('div', {class:'row'}, h('span', {text:'目前零用金結餘'}), h('b', {class:q.total < 0 ? 'overdue' : '', text:money(q.total)})),
-      ...q.funds.map((f, i) => h('div', {class:'row', 'aria-label':'結餘 ' + f.name}, h('span', {text:'　' + (i + 1) + '）' + f.name}), h('b', {class:f.bal < 0 ? 'overdue' : '', text:money(f.bal)})))),
+      /* -hv：點「1）零用金-主管」「2）零用金-出納」＝只看這個保管的明細（和下面的篩選鈕同一個）；再點一次回到全部 */
+      ...q.funds.map((f, i) => { const on = (q.fund || '') === f.id; return h('button', {class:'row', 'aria-pressed':on, 'aria-label':(on ? '取消只看 ' : '只看 ') + f.name, style:on ? 'background:var(--brands)' : '', onclick:() => { U.fund = on ? '' : f.id; U.jump = !on; redraw(); }}, h('span', {text:(on ? '✓ ' : '　') + (i + 1) + '）' + f.name}), h('b', {class:f.bal < 0 ? 'overdue' : '', text:money(f.bal)})); })),
     fundChips, cashSettlePanel(q.fund),
     h('div', {class:'panel ledger', 'aria-label':'期間收支'},
       h('div', {class:'row'}, h('span', {text:'期間收入' + (q.fund ? '（含轉入）' : '')}), h('span', {text:money(q.tin)})), h('div', {class:'row'}, h('span', {text:'期間支出' + (q.fund ? '（含轉出）' : '')}), h('span', {text:money(q.tout)})),
@@ -17810,7 +17859,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hu';
+const APP_VERSION = '2026.10.11-hw';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
