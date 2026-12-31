@@ -609,6 +609,10 @@ html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="lap
 .bd-ft{flex:none;display:flex;gap:1.2em;align-items:center;padding:.5em 1.4em;border-top:1px solid #1E2A3B;color:#7F90A8;font-size:.85em}
 .bd-ft label{display:flex;align-items:center;gap:.4em;cursor:pointer}
 @media (max-width:900px){.bd-main{grid-template-columns:1fr;overflow-y:auto}.bd-h{flex-wrap:wrap;gap:.5em .8em;padding:.5em 1em}.bd-h h1{font-size:1.3em}.bd-h .bd-clock{font-size:1.5em}}
+/* -hp：手機（寬 600px 以下）：字體放大給年長者看、一欄、不顯示「待處理」（還沒排車、自取／貨運）；各貨車材數照舊 */
+@media (max-width:600px){.bd{font-size:21px}.bd-h{padding:.5em .7em}.bd-h h1{font-size:1.25em;white-space:normal}.bd-h .bd-day{font-size:1em}.bd-h .bd-clock{font-size:1.4em;margin-left:0}.bd-h button{font-size:.85em;padding:.5em .8em}
+.bd-main{display:flex;flex-direction:column;overflow-y:auto;padding:.6em .7em 1em;gap:.8em}.bd-col{min-height:auto;flex:none}.bd-scroll{overflow:visible;flex:none}.bd small,.bd-d>.dh small,.bd-r .rh small,.bd-s .c small,.bd-p.veh small{font-size:.95em}.bd-r .rh .vol{margin-left:0}.bd-col>h2{font-size:1em}.bd-col:last-child>h2,.bd-p.un,.bd-p.self{display:none}
+.bd-grid{grid-template-columns:1fr}.bd-d{padding:.7em .8em}.bd-d>.dh b{font-size:1.4em}.bd-r{padding:.6em .7em}.bd-r .rh b{font-size:1.1em}.bd-b{font-size:1em;padding:.4em .7em}.bd-s{grid-template-columns:1.5em minmax(0,1fr) auto;gap:.15em .5em;padding:.4em 0}.bd-s .c{white-space:normal;overflow:visible;font-size:1.05em;line-height:1.35}.bd-s .tm{grid-column:2/4;font-size:1em}.bd-s .vl{font-size:1em}.bd-p.veh .vh b{white-space:normal}.bd-ft{display:none}}
 .hm-dp .sec-h h2{white-space:nowrap}.hm-dp .sec-h{flex-wrap:wrap}.dp-ctl{margin-left:auto}
 html[data-ui="phone"] .hm-dp .sec-h{gap:6px 10px}html[data-ui="phone"] .dp-date{margin-left:6px;font-size:12px}
 .dp-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1499,7 +1503,7 @@ function homeTodo(){
   if ((can('sale') || can('stock') || S.isAdmin) && fxOn('returns')){ const open = Object.values(S.returns).filter(rtOpen); if (open.length){ const old = Math.max(...open.map(rtAge)), late = open.filter(r => rtAge(r) >= rtWarnDays()).length; add('待處理退貨', late > 0, '待處理退貨 ' + open.length + ' 筆', late ? late + ' 筆已超過 ' + rtWarnDays() + ' 天沒動（最久 ' + old + ' 天）' : '最久 ' + old + ' 天', openReturnMgmt); } }
   if ((can('sale') || can('stock') || S.isAdmin) && fxOn('makeup')){ const rs = mkRounds(); if (rs.length){ const old = Math.max(...rs.map(r => daysBetween(r.date || today(), today()))), unsch = rs.filter(r => !assignedMap()[r.key]).length; add('待補送缺件', old >= 3, '待補送缺件 ' + rs.length + ' 張', '最久已等 ' + old + ' 天' + (unsch ? '，' + unsch + ' 張還沒排車' : '，都已排車'), openMissList); } }   /* -gi */
   if (tabAllowed('acc') && fxOn('notes')){ const due = Object.values(S.notes).filter(n => NOTE_OPEN.has(n.status) && daysBetween(today(), n.dueDate) <= 7); if (due.length){ const over = due.filter(n => daysBetween(today(), n.dueDate) < 0).length, first = due.map(n => n.dueDate).sort()[0]; add('近期到期票據', over > 0, '近期到期票據 ' + due.length + ' 張', over ? over + ' 張已過到期日' : '最早 ' + mdw(first) + ' 到期', () => { S.tab = 'acc'; S.ui.accSeg = 'note'; draw(); }); } }
-  if (can('stock') && fxOn('replenish') && replenOn()){ const pl = replenPlan(); if (pl.rows.length) add('調庫補貨提示', false, whName(pl.dst) + ' 有 ' + pl.rows.length + ' 項低於安全庫存', '可以依規則從「' + whName(pl.src) + '」調庫補貨', openReplenish); }
+  /* -ho：待辦事項不再提醒「調庫補貨提示」（調庫補貨作業功能仍在選單裡） */
   if ((can('stock') || S.isAdmin) && fxOn('cycleCount')){ const open = Object.values(S.counts).find(x => x.status === 'open' && x.cycle);
     if (open || Object.values(S.counts).some(x => x.cycle) || Object.keys(S.products).length){ const n = open ? (open.pids || []).length : 0, dn = open ? Object.keys(countTotals(open.id).tot).filter(k => (open.pids || []).includes(k)).length : 0; add('循環盤點', false, open ? '循環盤點進行中：已盤 ' + dn + ' / ' + n + ' 項' : '今天的循環盤點', open ? '點這裡繼續' : '系統已經排好今天要盤的商品', openCycleCount); } }
   if ((can('pay') || S.isAdmin) && fxOn('monthTax') && Object.values(S.orders).some(o => o.type === 'tax' || (isMonthTax(o) && o.status !== 'void'))){ const LM = prevMonth(billMonth(today(), cutoff())), dupStuck = r => r.dupDocs.length && !r.dupDocs.every(mtaxDupVoidable), td = mtaxRows(LM).filter(r => ((r.st === 'todo' || r.st === 'changed') && !mtaxAutoSoonDone(r)) || dupStuck(r)); if (td.length){ const nw = mtaxAutoOn() ? td.filter(r => mtaxAutoBlock(r)).length : 0; add('月結稅金', false, LM + ' 帳的月結稅金還有 ' + td.length + ' 位客戶' + (td.some(dupStuck) ? '要處理' : td.every(r => r.st === 'changed') ? '要更新' : (td.some(r => r.st === 'changed') ? '沒產生或要更新' : '沒產生')), nw ? nw + ' 位不會自動處理（例如已開發票、已收款、已封存），點這裡處理' : '點這裡產生稅金、套印發票', () => openMonthTax(LM)); } }
@@ -6606,13 +6610,12 @@ function markStmtPrinted(ids, bm){
     Promise.resolve(S.db.doc('partners/' + id).update({stmtPr:next})).catch(() => {});
   }
 }
-/* 月結客戶結帳日後印銷貨單：上一個帳款月份有帳款、對帳單還沒印 → 問要不要先印對帳單（「繼續印銷貨單」後，這次開著系統就不再為同一位客戶、同一個月份提醒） */
-const stmtAsked = new Set();
+/* 月結客戶結帳日後印銷貨單：上一個帳款月份有帳款、對帳單還沒印 → 問要不要先印對帳單（每次列印都檢查，沒印過就提醒） */
 function stmtDueFor(o){
   if (!o || o.type !== 'sale' || !o.partnerId) return null;
   const pt = S.partners[o.partnerId]; if (!pt || billingOf(pt) !== 'cycle') return null;
   const bm = prevMonth(billMonth(today(), cutoffOf(pt)));
-  if (stmtPrOf(pt, bm) || stmtAsked.has(pt.id + '_' + bm)) return null;
+  if (stmtPrOf(pt, bm)) return null;
   const r = arBookOf(pt, {from:bm, to:bm, by:'bill', f:{}, q:'', skip:new Set(), empty:false});
   return r.docs.length || Math.abs(r.left) > 0.004 ? {pt, bm, r} : null;
 }
@@ -6620,7 +6623,7 @@ async function confirmStmtFirst(o){
   const d = stmtDueFor(o); if (!d) return true;
   const go = await dialog({title:'還沒印這位客戶的對帳單', msg:(d.pt.shortName || d.pt.name) + ' 是月結客戶，' + cycleLabel(d.bm, cutoffOf(d.pt)) + ' 已經結帳（未沖 ' + money(d.r.left) + '），應收帳款對帳單還沒印過。\n要先印對帳單嗎？', ok:'先印對帳單', cancel:'繼續印銷貨單'});
   if (go){ openArStatement({from:d.bm, to:d.bm, pid:d.pt.id}); return false; }
-  stmtAsked.add(d.pt.id + '_' + d.bm); return true;
+  return true;
 }
 async function printDirect(ref, opt){
   const o = typeof ref === 'string' ? S.orders[ref] : ref;
@@ -17799,7 +17802,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hm';
+const APP_VERSION = '2026.10.11-hp';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
