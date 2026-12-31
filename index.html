@@ -16716,9 +16716,13 @@ function docPdfPages(kind, d){
   const need = 3 * 44 + 40 + 260;
   if (y + need > H - M - 40) newPage();
   y += 26;
-  const tot = hideP ? [] : [[taxOn ? '合計（未稅）' : '合計', money(ts.net)], ...(taxOn ? [['營業稅 ' + taxRate() + '%', money(ts.tax)], ['總計（含稅）', money(ts.total)]] : [])];
+  /* -hu：採購單 PDF 最後印「總材數」（每項數量 × 商品材積；沒設材積的不算，另註明幾項） */
+  let pvol = 0, pmiss = 0; if (isPO) for (const l of lines){ const u = Number((S.products[l.pid] || {}).volume) || 0; if (u > 0) pvol += (Number(l.qty) || 0) * u; else pmiss++; }
+  pvol = r3(pvol);
+  const tot = hideP ? (isPO ? [['總材數', pvol > 0 ? num(pvol) + ' 才' : '材積未設定']] : []) : [[taxOn ? '合計（未稅）' : '合計', money(ts.net)], ...(taxOn ? [['營業稅 ' + taxRate() + '%', money(ts.tax)], ['總計（含稅）', money(ts.total)]] : [])];
   tot.forEach(([k, v], i) => { const last = i === tot.length - 1; text(k, W - M - 330, y + 20 + i * 46, last ? 30 : 26, {b:last, align:'right'}); text(v, W - M, y + 20 + i * 46, last ? 32 : 27, {b:last, align:'right'}); });
   y += tot.length * 46 + 20;
+  if (isPO && pvol > 0 && pmiss > 0){ text('另有 ' + pmiss + ' 項商品沒設材積，未計入', W - M, y - 8, 22, {color:'#777', align:'right'}); y += 30; }
   if (d.note){ text('備註', M, y + 18, 25, {color:'#666'}); c.font = font(26); wrap(d.note, usable - 100).slice(0, 5).forEach((t, i) => text(t, M + 100, y + 18 + i * 38, 26)); y += Math.min(wrap(d.note, usable - 100).length, 5) * 38 + 16; }
   const sy = Math.max(y + 40, H - M - 250);
   const labels = isPO ? ['採購', '核准', '供應商回簽'] : (kind === 'qt' ? ['報價', '核准', '客戶簽回'] : ['業務', '核准', '客戶簽收']), sw = usable / 3;
@@ -17806,7 +17810,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-ht';
+const APP_VERSION = '2026.10.11-hu';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
