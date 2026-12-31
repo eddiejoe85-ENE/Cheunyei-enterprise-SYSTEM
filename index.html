@@ -610,9 +610,11 @@ html[data-ui="laptop"] .hm-more{column-count:2;column-gap:32px}html[data-ui="lap
 .bd-ft label{display:flex;align-items:center;gap:.4em;cursor:pointer}
 @media (max-width:900px){.bd-main{grid-template-columns:1fr;overflow-y:auto}.bd-h{flex-wrap:wrap;gap:.5em .8em;padding:.5em 1em}.bd-h h1{font-size:1.3em}.bd-h .bd-clock{font-size:1.5em}}
 /* -hp：手機（寬 600px 以下）：字體放大給年長者看、一欄、不顯示「待處理」（還沒排車、自取／貨運）；各貨車材數照舊 */
-@media (max-width:600px){.bd{font-size:21px}.bd-h{padding:.5em .7em}.bd-h h1{font-size:1.25em;white-space:normal}.bd-h .bd-day{font-size:1em}.bd-h .bd-clock{font-size:1.4em;margin-left:0}.bd-h button{font-size:.85em;padding:.5em .8em}
+@media (max-width:600px),(max-height:520px) and (max-width:1000px){.bd{font-size:21px}.bd-h{padding:.5em .7em}.bd-h h1{font-size:1.25em;white-space:normal}.bd-h .bd-day{font-size:1em}.bd-h .bd-clock{font-size:1.4em;margin-left:0}.bd-h button{font-size:.85em;padding:.5em .8em}
 .bd-main{display:flex;flex-direction:column;overflow-y:auto;padding:.6em .7em 1em;gap:.8em}.bd-col{min-height:auto;flex:none}.bd-scroll{overflow:visible;flex:none}.bd small,.bd-d>.dh small,.bd-r .rh small,.bd-s .c small,.bd-p.veh small{font-size:.95em}.bd-r .rh .vol{margin-left:0}.bd-col>h2{font-size:1em}.bd-col:last-child>h2,.bd-p.un,.bd-p.self{display:none}
-.bd-grid{grid-template-columns:1fr}.bd-d{padding:.7em .8em}.bd-d>.dh b{font-size:1.4em}.bd-r{padding:.6em .7em}.bd-r .rh b{font-size:1.1em}.bd-b{font-size:1em;padding:.4em .7em}.bd-s{grid-template-columns:1.5em minmax(0,1fr) auto;gap:.15em .5em;padding:.4em 0}.bd-s .c{white-space:normal;overflow:visible;font-size:1.05em;line-height:1.35}.bd-s .tm{grid-column:2/4;font-size:1em}.bd-s .vl{font-size:1em}.bd-p.veh .vh b{white-space:normal}.bd-ft{display:none}}
+.bd-grid{grid-template-columns:1fr}.bd-d{padding:.7em .8em}.bd-d>.dh b{font-size:1.4em}.bd-r{padding:.6em .7em}.bd-r .rh b{font-size:1.1em}.bd-b{font-size:1em;padding:.4em .7em}.bd-s{grid-template-columns:1.5em minmax(0,1fr) auto;gap:.15em .5em;padding:.4em 0}.bd-s .c{white-space:normal;overflow:visible;font-size:1.05em;line-height:1.35}.bd-s .tm{grid-column:2/4;font-size:1em}.bd-s .vl{font-size:1em}.bd-p.veh .vh b{white-space:normal}.bd-ft{display:none}.bd-d>.dh,.bd-who,.bd-r .ar,.bd-s .c small,.bd-r .rh .vol,.bd-s .vl{display:none}}
+/* -hq：手機橫放（例如 2622×1206 畫素＝約 874×402）：標題列縮成一排、字體 19px、客戶卡兩欄並排 */
+@media (max-height:520px) and (max-width:1000px){.bd{font-size:19px}.bd-h{flex-wrap:nowrap;gap:.5em;padding:.3em .8em}.bd-h h1{font-size:1.05em;white-space:nowrap}.bd-h .bd-day{font-size:.85em;white-space:nowrap}.bd-h .bd-clock{font-size:1.15em;margin-left:auto}.bd-h button{padding:.3em .6em;font-size:.8em;white-space:nowrap}.bd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bd-col>h2{display:none}.bd-main{padding:.5em .8em .8em}}
 .hm-dp .sec-h h2{white-space:nowrap}.hm-dp .sec-h{flex-wrap:wrap}.dp-ctl{margin-left:auto}
 html[data-ui="phone"] .hm-dp .sec-h{gap:6px 10px}html[data-ui="phone"] .dp-date{margin-left:6px;font-size:12px}
 .dp-ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -1613,7 +1615,7 @@ function openShipBoard(){
       const info = runInfo([r]), stt = M.runState(r), v = S.vehicles[r.vid], dur = stt === 'done' ? (r.outAt && r.backAt ? minsBetween(r.outAt, r.backAt) : (hmMin(r.back) - hmMin(r.out))) : null;
       const banner = stt === 'done' ? '已完成　出車 ' + r.out + '　回到公司 ' + r.back + '　共花 ' + hmTxt(dur) : stt === 'run' ? '配送中　' + r.out + ' 出車' + (r.outAt ? '，已經 ' + hmTxt(minsBetween(r.outAt, Date.now())) : '') : '尚未出車';
       const nDone = r.stops.filter(x => x.doneTime).length, rOs = r.stops.map(x => ordOf(x.orderId)).filter(Boolean), rVol = r3(rOs.reduce((a, o) => a + orderVolume(o), 0)), rCap = bedCap(v), rPct = loadPct(rVol, rCap);
-      return h('div', {class:'bd-r', 'aria-label':'看板行程 ' + d.name + ' ' + r.label}, h('div', {class:'rh'}, h('b', {text:(d.name || '（未指定）') + '　' + r.label + '行程　' + vehLabel(v)}), h('small', {text:countTxt(info) + '　' + info.items + ' 件　已送 ' + nDone + '／' + r.stops.length}), h('span', {class:'vol', 'aria-label':'看板行程材數 ' + d.name + ' ' + r.label, text:num(rVol) + ' 才' + (rPct != null ? '（載貨 ' + pctTxt(rPct) + '）' : '')})),
+      return h('div', {class:'bd-r', 'aria-label':'看板行程 ' + d.name + ' ' + r.label}, h('div', {class:'rh'}, h('b', null, h('span', {class:'bd-who', text:(d.name || '（未指定）') + '　'}), r.label + '行程　' + vehLabel(v)), h('small', {text:countTxt(info) + '　' + info.items + ' 件　已送 ' + nDone + '／' + r.stops.length}), h('span', {class:'vol', 'aria-label':'看板行程材數 ' + d.name + ' ' + r.label, text:num(rVol) + ' 才' + (rPct != null ? '（載貨 ' + pctTxt(rPct) + '）' : '')})),
         h('div', {class:'ar', text:'區域：' + info.areaTxt}), h('div', {class:'bd-b ' + stt, text:banner}), h('div', null, r.stops.map(stopEl)));
     };
     const dcard = d => h('div', {class:'bd-d', 'aria-label':'看板配送人員 ' + (d.name || '未指定')}, h('div', {class:'dh'}, h('b', {text:d.name || '（未指定配送人員）'})), ...d.runs.map(r => runEl(d, r)));
@@ -1622,7 +1624,7 @@ function openShipBoard(){
     const left = h('div', {class:'bd-scroll', 'data-bd':'d'}, M.drivers.length ? h('div', {class:'bd-grid'}, M.drivers.map(dcard)) : h('div', {class:'bd-empty', text:dayW + '還沒有排車的配送單'}));
     const vehP = M.vehs.length ? h('div', {class:'bd-p veh', 'aria-label':'看板各貨車材數'}, h('h3', null, '各貨車材數', h('small', {text:dayW})),
       M.vehs.map(({v, L, miss, who}) => { const pc = L.cap ? L.pct : null, col = pc == null ? '#9FB0C6' : pc > 100 ? '#F87171' : pc >= 80 ? '#FBBF24' : '#4ADE80', sub = L.merged ? '全天 ' + num(L.total) + ' 才' : '上午 ' + num(L.va) + ' 才・下午 ' + num(L.vb) + ' 才';
-        return h('div', {class:'vr', 'aria-label':'看板貨車 ' + vehLabel(v)}, h('div', {class:'vh'}, h('b', {text:(who.length ? who.join('、') + '　' : '') + vehLabel(v)}), h('span', {class:'vt', text:num(L.total) + ' 才'}), pc != null ? h('span', {class:'vp', style:'color:' + col, text:pctTxt(pc)}) : null),
+        return h('div', {class:'vr', 'aria-label':'看板貨車 ' + vehLabel(v)}, h('div', {class:'vh'}, h('b', null, who.length ? h('span', {class:'bd-who', text:who.join('、') + '　'}) : null, vehLabel(v)), h('span', {class:'vt', text:num(L.total) + ' 才'}), pc != null ? h('span', {class:'vp', style:'color:' + col, text:pctTxt(pc)}) : null),
           pc != null ? h('div', {class:'vb'}, h('i', {style:'width:' + Math.min(pc, 100) + '%;background:' + col})) : null,
           h('small', {text:sub + (L.cap ? '　車斗 ' + num(L.cap) + ' 才' + (pc > 100 ? '　超載' : '') : '　沒設車斗尺寸') + (miss ? '　另有 ' + miss + ' 項沒設材積' : '')})); })) : null;
     const right = h('div', {class:'bd-scroll bd-side', 'data-bd':'s'}, vehP, listP('un', '還沒排車', M.un), listP('self', '自取／貨運', M.self));
@@ -17802,7 +17804,7 @@ function openProgramBackup(){
 }
 
 /* ---- 功能表（主選單） ---- */
-const APP_VERSION = '2026.10.11-hp';
+const APP_VERSION = '2026.10.11-hs';
 /* ================= 功能分類（功能表）與功能權限 =================
    FN：每個功能一筆，名稱（l）和功能表上的名稱一樣。
      kw＝搜尋用的別名（打「調撥」也找得到「庫存轉倉作業」）；d＝功能表沒有說明時用的說明；
